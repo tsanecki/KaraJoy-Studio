@@ -1,8 +1,8 @@
 {
   "name": "karajoy-studio",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
-  "description": "Offline editor for KaraJoy KJ karaoke songs",
+  "description": "Offline karaoke editor with optional local AI assistant",
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",
@@ -42,6 +42,9 @@
       "target": [
         "dmg"
       ]
-    }
+    },
+    "asarUnpack": [
+      "src/ai/**/*"
+    ]
   }
 }

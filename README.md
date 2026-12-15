@@ -1,6 +1,6 @@
-# KaraJoy Studio 0.3.1 — Effect Designer (preview)
+# KaraJoy Studio 0.4.0 — AI Assistant (preview)
 
-Desktopowy edytor piosenek `.kj` dla KaraJoy. Działa lokalnie, bez konta i usług sieciowych. Electron + JavaScript + HTML Canvas; bez frameworka UI. Jest to wersja rozwojowa, nie stabilne wydanie produkcyjne.
+Desktopowy edytor piosenek `.kj` dla KaraJoy. Działa lokalnie, bez konta i wysyłania nagrań do usług AI. Opcjonalne pobranie wag modeli wymaga internetu. Electron + JavaScript + HTML Canvas; bez frameworka UI. Jest to wersja rozwojowa, nie stabilne wydanie produkcyjne.
 
 ## Uruchomienie (Windows, Linux, macOS)
 
@@ -22,6 +22,59 @@ npm run build:mac
 ```
 
 Wyniki w `dist/`. Nie dołączono `node_modules`, gotowych instalatorów ani pliku blokady npm. Native Electron i budowanie instalatorów nie zostały uruchomione w środowisku przygotowania.
+
+## Nowość w 0.4.0 — AI Assistant
+
+Zwykły edytor działa bez Pythona. Funkcje AI są opcjonalne i uruchamiane w osobnym procesie. **Nie ma klucza API ani wysyłania audio do chmury.** Wagi modeli nie są zawarte w ZIP. Przełącznik pobierania modeli jest domyślnie wyłączony; przy pierwszym użyciu zezwól na pobranie lub przygotuj cache wcześniej. Po pobraniu można wyłączyć internet. Worker ustawia tryb offline HF i blokuje internetowe połączenia socket w Pythonie, ale nie jest to piaskownica systemowa dla zewnętrznych bibliotek. Jeżeli wymagana jest absolutna izolacja, odłącz sieć lub użyj zapory.
+
+### Instalacja AI (zalecane Python 3.11, FFmpeg w PATH)
+
+Demucs i MMS zależą od API TorchAudio dostępnego w 2.5/2.6; poniżej wariant CPU z przypiętymi zgodnymi wersjami. Nie aktualizuj osobno torch i torchaudio. Dla CUDA zainstaluj odpowiadające sobie koła z oficjalnej instrukcji PyTorch i sterownik NVIDIA; faster-whisper potrzebuje również właściwych bibliotek CUDA/cuDNN dla CTranslate2. GPU nie jest wymagane.
+
+Windows (PowerShell, z katalogu projektu):
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+.\.venv\Scripts\python.exe -m pip install -r src/ai/requirements.txt
+$env:KARAJOY_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
+npm start
+```
+
+Linux / macOS (na macOS użyj domyślnego indeksu PyPI zamiast indeksu CPU):
+
+```sh
+python3.11 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/python -m pip install -r src/ai/requirements.txt
+export KARAJOY_PYTHON="$PWD/.venv/bin/python"
+npm start
+```
+
+Wybór `KARAJOY_PYTHON` jest ścieżką do interpretera, nie poleceniem shell. Ustaw ją przy uruchamianiu aplikacji. Jeśli zmienna nie jest ustawiona, używany jest `python` (Windows) lub `python3`. Pakiet instalacyjny Studio nie instaluje Pythona, FFmpeg ani modeli. W razie problemu z instalacją Demucs/Whisper można zainstalować tylko `librosa` i `soundfile` i używać samej analizy rytmu. Modele mogą wymagać kilku GB miejsca, pobieranie jest opcjonalne, a analiza na CPU może trwać znacznie dłużej niż długość utworu. Sprawdź licencje modeli, szczególnie MMS, przed użyciem komercyjnym lub dystrybucją wag.
+
+### Kreator piosenki
+
+1. Wybierz **Nowy → + Audio** i wskaż MP3/WAV lub otwórz istniejący KJ.
+2. Kliknij **AI Assistant**, wybierz ścieżkę, język (Auto / PL / EN), model Whisper i CPU/CUDA.
+3. Zaznacz wybrane zadania: Demucs (htdemucs, dwa MP3 192 kb/s), faster-whisper (rozpoznawanie słów i granic czasowych), librosa (BPM i uderzenia). Domyślnie wszystkie trzy są włączone. Pierwsze uruchomienie może wymagać zgody na pobranie wag.
+4. Opcjonalnie wklej poprawny tekst. Domyślne dopasowanie wykorzystuje monotoniczne kotwice słów ASR (LCS); niedopasowane słowa interpolowane. Aby wykonać akustyczne forced alignment zamiast samych kotwic, wybierz jawnie PL lub EN, zaznacz **MMS** i wpisz tekst bez cyfr (liczby słownie). Whisper można wtedy wyłączyć. MMS wykorzystuje TorchAudio MMS_FA, emisje Wav2Vec2 w oknach 20 s oraz CTC dla całego tekstu, z limitem 20 min nagrania i 12 tys. znaków znormalizowanych. Granice okien mogą pogarszać dokładność. Polski tekst jest romanizowany uproszczonym usuwaniem znaków diakrytycznych. MMS wymaga osobnego modelu i dokładnego tekstu zgodnego z nagraniem. Ten tryb jest eksperymentalny i nie został przetestowany z pobranymi wagami.
+5. Uruchom analizę. Pasek jest nieokreślony (brak wiarygodnego procentu dla wszystkich etapów); komunikaty pokazują aktualny etap. Anuluj zatrzymuje proces roboczy. Wyniki są przetrzymywane tymczasowo, bez modyfikowania projektu.
+6. Sprawdź podgląd tekstu, liczbę wierszy, zgodność kotwic, BPM i przerwy. Zmień tryb PL/EN/słowa i kliknij Przelicz dopasowanie. Zmiana tekstu po MMS wymaga ponownego MMS, chyba że jest dostępny wynik Whisper do dopasowania kotwic.
+7. Zastosuj wybrane wyniki. Ścieżki wokalu i podkładu są dodawane jako nowe zasoby; opcjonalnie podkład staje się pierwszą (domyślną) ścieżką odtwarzacza. Oryginał zostaje. Tekst trafia do nowej warstwy, nie nadpisuje starej; usuń lub przenieś starą warstwę, jeśli nie jest potrzebna. Przesłuchaj i skoryguj czasy na timeline. Zapisz `.kj`.
+
+**KJ bez zmian:** wyniki tekstowe to standardowe `lyrics.lines[].segments[]` w milisekundach, ścieżki to zwykłe audio w manifeście. Opcjonalne `manifest.extensions.studioAI` przechowuje metodę, język, BPM, znaczniki uderzeń i potencjalne przerwy (≥5 s bez rozpoznanego tekstu, nie dowód braku śpiewu). Znaczniki pojawiają się w linijce osi czasu przy właściwej ścieżce. Odtwarzacz nie wymaga AI ani Pythona. Zastosowanie podlega Undo/Redo i autosave. Uwaga na limit KJ 256 MiB.
+
+**Dokładność:** Whisper jest modelem mowy, a śpiew, wielogłos, pogłos i głośna muzyka obniżają jakość. Czasy słów są przybliżone; sylaby mają interpolowane czasy w obrębie słowa. MMS to rzeczywiste wymuszone dopasowanie akustyczne słów, ale nie gwarantuje wyrównania fonemów ani dokładnej synchronizacji śpiewu. Separator `|` w tekście referencyjnym pozwala ręcznie wskazać podział (nie czas). Rytm jest szacunkiem, może być pół- lub dwukrotny względem odczuwanego tempa. Przerwy wynikają z luk tekstowych, a nie osobnego klasyfikatora instrumentalnego.
+
+### Testy AI i źródła
+
+- `npm test`: 34 zaliczone, 1 pominięty (brak przykładów z odtwarzacza). Testy AI sprawdzają dopasowanie kotwic, zachowanie pisowni i sylabizację, wczytanie wyniku MMS, protokół procesu, anulowanie, walidację i zapis KJ przez oryginalny kodek.
+- `python scripts/smoke-ai.py`: test Chromium z symulowanym wynikiem ASR/IPC, zastosowanie tekstu, rytmu, zapis i cofanie. `studio-ai-preview.png` pokazuje ten test, nie prawdziwe rozpoznanie muzyki.
+- Rzeczywista analiza rytmu librosa na syntetycznym 16-sekundowym sygnale 120 BPM: 117,5 BPM, 29 znaczników. Nie pobierano wag Demucs, Whisper ani MMS i nie wykonano ich pełnej inferencji. Natywny Electron i instalatory również nie zostały uruchomione. Funkcje AI oparte na modelach wymagają testów na realnych utworach i docelowym środowisku.
+- Dokumentacja integracji: https://github.com/facebookresearch/demucs ; https://github.com/SYSTRAN/faster-whisper ; https://docs.pytorch.org/audio/2.5.0/tutorials/forced_alignment_for_multilingual_data_tutorial.html ; https://librosa.org/doc/latest/generated/librosa.beat.beat_track.html .
 
 ## Szybki start
 
@@ -97,7 +150,7 @@ npm run check
 node examples/generate.cjs
 ```
 
-W środowisku przygotowania: 25 testów Node przeszło, 1 pominięty (brak oryginalnych plików demonstracyjnych). Testy obejmują m.in. dwukierunkową zgodność archiwum z oryginalnym kodekiem, zachowanie danych KJ 1.5, syntetyczny KFN ZIP, sumy źródeł upstream, odzyskiwanie, LRC/SRT, sylabizację i operacje czasowe. Kontrola składni wszystkich plików JS/CJS przeszła. Test interfejsu w Chromium z atrapą IPC i pełnym adapterem renderera obejmował otwarcie demonstracji, edycję, undo/redo, wklejanie, synchronizację i przekazanie modelu do zapisu, bez błędów JavaScript. Nie jest to test natywnego Electron ani CSP/natywnych dialogów, wszystkich typów efektów wizualnych czy realnych utworów KFN.
+W środowisku przygotowania wersji 0.4.0: 34 testy Node przeszły, 1 pominięty (brak oryginalnych plików demonstracyjnych). Testy obejmują m.in. dwukierunkową zgodność archiwum z oryginalnym kodekiem, zachowanie danych KJ 1.5, syntetyczny KFN ZIP, sumy źródeł upstream, odzyskiwanie, LRC/SRT, sylabizację i operacje czasowe. Kontrola składni wszystkich plików JS/CJS przeszła. Test interfejsu w Chromium z atrapą IPC i pełnym adapterem renderera obejmował otwarcie demonstracji, edycję, undo/redo, wklejanie, synchronizację i przekazanie modelu do zapisu, bez błędów JavaScript. Nie jest to test natywnego Electron ani CSP/natywnych dialogów, wszystkich typów efektów wizualnych czy realnych utworów KFN.
 
 Test wszystkich przykładów z odtwarzacza (po sklonowaniu jego repozytorium):
 
@@ -120,7 +173,7 @@ npm run test:compat
 ## Ograniczenia i kolejne kroki
 
 - Natywne testy Electron, zgodność z rzeczywistymi piosenkami i porównania klatek Player/Studio nadal wymagają weryfikacji. Podgląd używa oryginalnych funkcji renderera, lecz nie gwarantuje identycznych klatek w każdej sytuacji (zwłaszcza stanowe wizualizacje MilkDrop, kodeki i czcionki). Funkcje operatora odtwarzacza, takie jak prowadnice i odliczanie przerw, nie są częścią edytora sceny.
-- Sylabizacja PL/EN jest heurystyką, nie słownikiem fonetycznym; nie rozpoznaje automatycznie wokalu. Import napisów nie dostarcza dokładnej synchronizacji sylab. CD+G pozostaje warstwą grafiki, nie edytowalnym tekstem.
+- Sylabizacja PL/EN jest heurystyką, nie słownikiem fonetycznym; nawet przy użyciu AI czasy sylab są interpolowane między granicami słów. Import napisów nie dostarcza dokładnej synchronizacji sylab. CD+G pozostaje warstwą grafiki, nie edytowalnym tekstem.
 - Klatki kluczowe i krzywe są edytowane w osobnym panelu (nie bezpośrednio na głównej osi czasu). Brak swobodnych uchwytów Béziera, edytora MilkDrop, edytora wszystkich zdarzeń paginacji i pełnych szablonów projektów. Nieedytowane właściwości zachowuje zapis. Limit archiwum 256 MiB.
 - Mikser jest lokalnym odsłuchem, nie eksporterem miksu. Ścieżki synchronizują się do wybranego zegara transportu, bez gwarancji synchronizacji co do pojedynczej próbki.
 - Odtwarzacz nie został zmodyfikowany. Format: https://github.com/tsanecki/KaraJoy/blob/main/docs/KJ-1.0.md
