@@ -1,0 +1,4 @@
+const K=require('./kj.cjs'),Z=require('./zip.cjs');
+function encode(k,filename){K.validate(k,{draft:true});const files=new Map(k.files);for(const n of ['manifest','scene']){const b=Buffer.from(JSON.stringify(k[n]));if(b.length>16*1024*1024)throw Error('Za duży JSON');files.set(n+'.json',b);}files.set('studio-recovery.json',Buffer.from(JSON.stringify({path:filename})));return Z.pack(files);}
+function decode(b){const files=Z.unpack(b),json=n=>{const b=files.get(n);if(!b||b.length>16*1024*1024)throw Error('Niepoprawny plik odzyskiwania');return JSON.parse(b.toString('utf8'));},meta=json('studio-recovery.json');files.delete('studio-recovery.json');const k={manifest:json('manifest.json'),scene:json('scene.json'),files};K.validate(k,{draft:true});return {doc:k,path:typeof meta.path==='string'?meta.path:null};}
+module.exports={encode,decode};

@@ -1,0 +1,1 @@
+const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');for(const dir of ['src','scripts','test'])for(const x of fs.readdirSync(dir,{recursive:true}))if(/\.(cjs|js)$/.test(x)){const r=spawnSync(process.execPath,['--check',path.join(dir,x)],{stdio:'inherit'});if(r.status)process.exit(r.status);}

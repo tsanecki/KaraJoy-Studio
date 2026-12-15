@@ -1,10 +1,47 @@
 {
   "name": "karajoy-studio",
-  "version": "0.1.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Offline editor for KaraJoy KJ karaoke songs",
   "main": "src/main.cjs",
-  "scripts": {"start":"electron .", "test":"node --test test/*.test.cjs", "check":"node --check src/main.cjs && node --check src/preload.cjs && node --check src/editor.js && node --check src/preview.js", "build:win":"electron-builder --win nsis portable --x64", "build:linux":"electron-builder --linux AppImage", "build:mac":"electron-builder --mac"},
-  "devDependencies": {"electron":"45.7.0", "electron-builder":"^26.0.0"},
-  "build": {"appId":"org.karajoy.studio","productName":"KaraJoy Studio","files":["src/**/*","package.json"],"win":{"target":["nsis","portable"]},"linux":{"target":["AppImage"],"category":"AudioVideo"},"mac":{"target":["dmg"]}}
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "check": "node scripts/check.cjs",
+    "build:win": "electron-builder --win nsis portable --x64",
+    "build:linux": "electron-builder --linux AppImage",
+    "build:mac": "electron-builder --mac",
+    "sync:player": "node scripts/sync-player.cjs",
+    "test:compat": "node --test test/compat.test.cjs",
+    "build:renderer": "node scripts/build-renderer.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "org.karajoy.studio",
+    "productName": "KaraJoy Studio",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "AudioVideo"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ]
+    }
+  }
 }
