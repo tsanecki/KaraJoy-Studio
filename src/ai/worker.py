@@ -5,6 +5,8 @@ import json
 import math
 import os
 import pathlib
+import re
+import time
 import socket
 import sys
 
@@ -13,8 +15,54 @@ def emit(event, **kwargs):
     print(json.dumps(dict(event=event, **kwargs), ensure_ascii=True), flush=True)
 
 
-def progress(message):
-    emit('progress', message=message)
+def progress(stage, message, percent=None, state='running', stream=None):
+    payload = dict(event='progress', stage=stage, message=message,
+                   percent=percent, state=state)
+    print(json.dumps(payload, ensure_ascii=True), file=stream or sys.stdout, flush=True)
+
+
+class DemucsProgressStream:
+    """Forward stderr, translating only Demucs' audio-seconds tqdm lines.
+
+    Model download bars (bytes, items) are intentionally not interpreted as
+    separation progress. A completed compute bar is not a completed stage.
+    """
+    pattern = re.compile(r'(\d{1,3})%\s*\|[^\r\n]*?([0-9.]+)\s*/\s*([0-9.]+)\s*\[[^\]\r\n]*(?:s/seconds|seconds/s)')
+
+    def __init__(self, target, protocol):
+        self.target, self.protocol = target, protocol
+        self.pending = ''
+        self.last = -1
+        self.last_time = 0
+
+    def write(self, text):
+        written = self.target.write(text)
+        self.pending += text
+        parts = re.split(r'[\r\n]', self.pending)
+        self.pending = parts.pop()[-4096:]
+        # tqdm writes CR before each update, not necessarily after it.
+        for part in parts + [self.pending]:
+            match = self.pattern.search(part)
+            if not match:
+                continue
+            try:
+                current, total = float(match[2]), float(match[3])
+                if not math.isfinite(current) or not math.isfinite(total) or total <= 0:
+                    continue
+                pct = min(99, max(0, int(match[1])))
+            except ValueError:
+                continue
+            now = time.monotonic()
+            if pct > self.last and (now - self.last_time >= .2 or pct == 99):
+                self.last, self.last_time = pct, now
+                progress('separate', 'Demucs: %.1f / %.1f s audio' % (current, total), pct, stream=self.protocol)
+        return written
+
+    def flush(self):
+        return self.target.flush()
+
+    def __getattr__(self, name):
+        return getattr(self.target, name)
 
 
 def offline():
@@ -36,9 +84,11 @@ def offline():
 
 def separate(source, out, device):
     from demucs.separate import main
-    progress('Demucs: separacja wokalu i podkladu...')
+    progress('separate', 'Demucs: wczytywanie modelu i separacja...')
     # Demucs writes progress to stdout; keep stdout reserved for protocol.
-    with contextlib.redirect_stdout(sys.stderr):
+    protocol = sys.stdout
+    relay = DemucsProgressStream(sys.stderr, protocol)
+    with contextlib.redirect_stdout(relay), contextlib.redirect_stderr(relay):
         main(['-n', 'htdemucs', '-d', device, '--two-stems', 'vocals',
               '--mp3', '--mp3-bitrate', '192', '--out', str(out), str(source)])
     base = out / 'htdemucs' / source.stem
@@ -50,7 +100,7 @@ def separate(source, out, device):
 
 def transcribe(source, args):
     from faster_whisper import WhisperModel
-    progress('Whisper: wczytywanie modelu ' + args.model)
+    progress('transcribe', 'Whisper: wczytywanie modelu ' + args.model)
     with contextlib.redirect_stdout(sys.stderr):
         model = WhisperModel(args.model, device=args.device,
                              compute_type='int8' if args.device == 'cpu' else 'float16',
@@ -74,18 +124,19 @@ def transcribe(source, args):
                           'probability': prob if prob is not None and math.isfinite(prob) else None})
         if words:
             result.append({'text': seg.text, 'words': words})
-        progress('Whisper: %d / %d s' % (min(duration, seg.end), duration))
+        progress('transcribe', 'Whisper: %d / %d s' % (min(duration, seg.end), duration), min(99, max(0, round(100*seg.end/duration))) if duration > 0 else None)
     return result, info.language, round(duration*1000)
 
 
 def rhythm(source):
     import librosa
     import numpy as np
-    progress('Analiza rytmu: dekodowanie i wykrywanie uderzen...')
+    progress('rhythm', 'Analiza rytmu: dekodowanie audio...')
     y, sr = librosa.load(str(source), sr=22050, mono=True, duration=3600)
     duration = round(len(y)/sr*1000)
     if not len(y) or float(np.max(np.abs(y))) < 1e-5:
         return {'duration': duration, 'bpm': None, 'beats': []}
+    progress('rhythm', 'Analiza rytmu: wykrywanie uderzen i BPM...')
     tempo, beats = librosa.beat.beat_track(y=y, sr=sr)
     bpm = float(np.asarray(tempo).reshape(-1)[0]) if np.size(tempo) else 0
     times = librosa.frames_to_time(beats, sr=sr)
@@ -140,7 +191,7 @@ def forced_align(source, reference, device):
     from torchaudio.pipelines import MMS_FA as bundle
     lines = reference_lines(reference)
     flat = [w for line in lines for w in line]
-    progress('MMS: loading acoustic alignment model...')
+    progress('forced', 'MMS: wczytywanie modelu akustycznego...')
     # TorchAudio 2.5/2.6 recommended; later versions may lack the CTC API.
     if not hasattr(torchaudio.functional, 'forced_align'):
         raise RuntimeError('MMS requires TorchAudio 2.5/2.6 with forced_align')
@@ -168,14 +219,14 @@ def forced_align(source, reference, device):
                 real_length=min(chunk,len(y)-offset)
                 starts.extend(round((offset+real_length*i/count)/sr*1000) for i in range(count))
                 ends.extend(round((offset+real_length*(i+1)/count)/sr*1000) for i in range(count))
-            progress('MMS: %d / %d s' % (min(len(y),offset+chunk)/sr,len(y)/sr))
+            progress('forced', 'MMS: emisje %d / %d s' % (min(len(y),offset+chunk)/sr,len(y)/sr), min(99, round(100*min(len(y),offset+chunk)/len(y))))
     if not emissions:
         raise ValueError('MMS: no audio emissions')
     emission=torch.cat(emissions,dim=0)
     targets=tokenizer([w['token'] for w in flat])
     if emission.shape[0]*sum(map(len,targets))>100_000_000:
         raise ValueError('MMS: alignment too large; split the song')
-    progress('MMS: aligning reference words...')
+    progress('forced', 'MMS: dopasowywanie slow do emisji...')
     spans=aligner(emission, targets)
     if len(spans)!=len(flat):
         raise RuntimeError('MMS: unexpected alignment length')
@@ -195,19 +246,27 @@ def run(args):
         offline()
     stems = []
     if args.separate:
+        progress('separate', 'Demucs: przygotowanie...')
         stems = separate(source, out, args.device)
+        progress('separate', 'Wokal i podklad gotowe', 100, 'done')
     result = {'stems': bool(stems), 'segments': [], 'language': args.language, 'duration': 0, 'rhythm': None, 'forced': None}
     if args.transcribe:
+        progress('transcribe', 'Whisper: przygotowanie...')
         segs, language, duration = transcribe(stems[0] if stems else source, args)
         result.update(segments=segs, language=language, duration=duration)
+        progress('transcribe', 'Rozpoznawanie zakonczone', 100, 'done')
     if args.reference:
+        progress('forced', 'MMS: przygotowanie...')
         reference=pathlib.Path(args.reference).read_text(encoding='utf-8')
         rows,duration=forced_align(stems[0] if stems else source,reference,args.device)
         result.update(forced={'reference':reference,'lines':rows},duration=duration,language=args.language)
+        progress('forced', 'Dopasowanie zakonczone', 100, 'done')
     if args.rhythm:
+        progress('rhythm', 'Analiza rytmu: przygotowanie...')
         result['rhythm'] = rhythm(stems[1] if stems else source)
         if not result['duration']:
             result['duration'] = result['rhythm']['duration']
+        progress('rhythm', 'Analiza rytmu zakonczona', 100, 'done')
     return result
 
 

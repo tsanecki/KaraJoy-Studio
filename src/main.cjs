@@ -12,28 +12,7 @@ function bundle(m){const files=new Map(doc.files),used=new Set(m.manifest.assets
 function verify(k){K.validate(k);let P;try{P=upstream();}catch(e){if(e.code==='MODULE_NOT_FOUND')return false;throw e;}P.validate(k);return true;}
 let win,doc=K.create(),filename=null,added=new Set(),busy=false;
 const model=()=>({manifest:doc.manifest,scene:doc.scene,path:filename});
-async function boundedRead(p) {
-    const s = await fs.stat(p);
-
-    console.log('[KaraJoy Studio] Import:', {
-        path: p,
-        isFile: s.isFile(),
-        size: s.size,
-        limit: K.MAX
-    });
-
-    if (!s.isFile()) {
-        throw Error('Wybrana ścieżka nie jest plikiem: ' + p);
-    }
-
-    if (s.size > K.MAX) {
-        throw Error(
-            `Plik ${p} ma ${s.size} bajtów. Limit: ${K.MAX}`
-        );
-    }
-
-    return fs.readFile(p);
-}
+async function boundedRead(p){const s=await fs.stat(p);if(!s.isFile()||s.size>K.MAX)throw Error('Plik przekracza limit 256 MiB lub nie jest plikiem');return fs.readFile(p);}
 function handle(name,fn){ipcMain.handle(name,async(e,...args)=>{if(e.sender!==win?.webContents||e.senderFrame!==win.webContents.mainFrame)throw Error('Forbidden');if(busy)throw Error('Inna operacja w toku');busy=true;try{return await fn(...args);}finally{busy=false;}});}
 handle('studio:new',async()=>{await clearAI();doc=K.create();filename=null;added=new Set();return model();});
 handle('studio:open',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'KaraJoy song',extensions:['kj']}]});if(r.canceled)return null;const p=r.filePaths[0],next=K.decode(await boundedRead(p));verify(next);await clearAI();doc=next;filename=p;added=new Set();return model();});

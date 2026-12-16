@@ -1,0 +1,58 @@
+{
+  "appId": "org.karajoy.studio",
+  "productName": "KaraJoy Studio",
+  "files": [
+    "src/**/*",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "artifactName": "KaraJoy-Studio-${version}-Windows-x64-AI-Setup.${ext}"
+  },
+  "linux": {
+    "target": [
+      "AppImage"
+    ],
+    "category": "AudioVideo"
+  },
+  "mac": {
+    "target": [
+      "dmg"
+    ]
+  },
+  "asarUnpack": [
+    "src/ai/**/*"
+  ],
+  "extraResources": [
+    {
+      "from": "vendor/win-ai",
+      "to": "win-ai"
+    },
+    {
+      "from": "vendor/ffmpeg",
+      "to": "ffmpeg"
+    }
+  ],
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": false,
+    "allowToChangeInstallationDirectory": false,
+    "runAfterFinish": true,
+    "include": "build/windows/installer.nsh",
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "deleteAppDataOnUninstall": false
+  },
+  "directories": {
+    "output": "dist",
+    "buildResources": "build"
+  }
+}

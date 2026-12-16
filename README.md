@@ -1,3 +1,15 @@
+# KaraJoy Studio 0.4.2 — AI Progress
+
+**Nowość:** panel postępu pokazuje ukończone/wybrane etapy, czas od startu, stan każdego zadania i przybliżony procent przetworzonego audio w Demucs, Whisper oraz fazie emisji MMS. Podczas ładowania modeli, dopasowania CTC i analizy BPM wskaźnik jest nieokreślony. Pasek ogólny liczy etapy, nie szacuje czasu do końca. Po błędzie lub anulowaniu panel pozostaje widoczny; nie jest to cache ani mechanizm wznawiania.
+
+Dla faster-whisper 1.2.1 dodano ograniczenie `av>=11,<19` również w konfiguracji instalatora Windows. W istniejącym środowisku wykonaj `python -m pip install "av>=11,<19"`.
+
+Testy: `npm test`, `python scripts/test-ai-progress.py` (bez modeli), `python scripts/smoke-ai.py` (Chromium, symulowane IPC).
+
+## Windows AI installer (od 0.4.1)
+
+**Nowość:** [cross-build instalatora Windows z Linuksa](README-WINDOWS.md). Uruchom `./build-windows.sh`; biblioteki AI instalują się automatycznie na Windowsie.
+
 # KaraJoy Studio 0.4.0 — AI Assistant (preview)
 
 Desktopowy edytor piosenek `.kj` dla KaraJoy. Działa lokalnie, bez konta i wysyłania nagrań do usług AI. Opcjonalne pobranie wag modeli wymaga internetu. Electron + JavaScript + HTML Canvas; bez frameworka UI. Jest to wersja rozwojowa, nie stabilne wydanie produkcyjne.
@@ -53,7 +65,7 @@ export KARAJOY_PYTHON="$PWD/.venv/bin/python"
 npm start
 ```
 
-Wybór `KARAJOY_PYTHON` jest ścieżką do interpretera, nie poleceniem shell. Ustaw ją przy uruchamianiu aplikacji. Jeśli zmienna nie jest ustawiona, używany jest `python` (Windows) lub `python3`. Pakiet instalacyjny Studio nie instaluje Pythona, FFmpeg ani modeli. W razie problemu z instalacją Demucs/Whisper można zainstalować tylko `librosa` i `soundfile` i używać samej analizy rytmu. Modele mogą wymagać kilku GB miejsca, pobieranie jest opcjonalne, a analiza na CPU może trwać znacznie dłużej niż długość utworu. Sprawdź licencje modeli, szczególnie MMS, przed użyciem komercyjnym lub dystrybucją wag.
+Wybór `KARAJOY_PYTHON` jest ścieżką do interpretera, nie poleceniem shell. Ustaw ją przy uruchamianiu aplikacji. Jeśli zmienna nie jest ustawiona, używany jest `python` (Windows) lub `python3`. Standardowe wydania Linux/macOS i wariant Windows editor-only nie instalują Pythona, FFmpeg ani modeli. Nowy wariant Windows AI automatyzuje tę konfigurację — patrz README-WINDOWS.md. W razie problemu z instalacją Demucs/Whisper można zainstalować tylko `librosa` i `soundfile` i używać samej analizy rytmu. Modele mogą wymagać kilku GB miejsca, pobieranie jest opcjonalne, a analiza na CPU może trwać znacznie dłużej niż długość utworu. Sprawdź licencje modeli, szczególnie MMS, przed użyciem komercyjnym lub dystrybucją wag.
 
 ### Kreator piosenki
 

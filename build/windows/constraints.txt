@@ -1,0 +1,6 @@
+# CPU wheels installed separately from the official PyTorch index.
+torch==2.5.1+cpu
+torchaudio==2.5.1+cpu
+numpy==1.26.4
+
+av>=11,<19

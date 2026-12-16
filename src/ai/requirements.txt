@@ -3,5 +3,6 @@ faster-whisper==1.2.1
 demucs==4.0.1
 librosa==0.11.0
 soundfile>=0.12,<1
-av>=11,<19
 # Demucs 4 uses torchaudio backends present in 2.5/2.6. See README.
+# faster-whisper 1.2.1 requires the legacy metadata_errors option in av.open.
+av>=11,<19
