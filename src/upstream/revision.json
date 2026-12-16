@@ -1,1 +1,1 @@
-{"commit":"0969032403060ab084ff99aad262e694a816ae4f","source":"https://github.com/tsanecki/KaraJoy","renderFragment":{"length":9102,"fnv1a":"19a1d826"},"note":"Renderer drawing functions extracted without modifications; adapter is Studio-specific."}
+{"commit":"d0142bd2b04e5987c2524cca94fe3309fb386629","source":"https://github.com/tsanecki/KaraJoy","renderFragment":{"length":10332,"sha256":"adc8e8bc06a80650da46fc5e5b3721e745759ac004d6d4c44c45e5e971a3e18e"},"note":"Renderer drawing functions extracted without modifications; adapter is Studio-specific."}

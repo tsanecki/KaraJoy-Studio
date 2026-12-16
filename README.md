@@ -145,7 +145,10 @@ Edycja integruje się z Undo/Redo, automatycznym zapisem i walidatorem. Wersja K
 
 ## Kod współdzielony z KaraJoy
 
-Rewizja: `0969032403060ab084ff99aad262e694a816ae4f` (https://github.com/tsanecki/KaraJoy). Moduły upstream mają sumy Git blob zapisane w `scripts/player-sha.json`. `src/upstream/render-functions.txt` to wydzielone funkcje rysujące, `scripts/renderer-adapter.txt` to adapter Studio. `src/upstream/browser.js` jest generowany z tych plików. Jest to przypięta kopia kodu, nie wspólny pakiet monorepozytorium.
+Rewizja: `dfa56c33322df9fa88cc44ef4ea16b125e790978` (https://github.com/tsanecki/KaraJoy). Moduły upstream mają sumy Git blob zapisane w `scripts/player-sha.json`. `src/upstream/render-functions.txt` to wydzielone funkcje rysujące, `scripts/renderer-adapter.txt` to adapter Studio. `src/upstream/browser.js` jest generowany z tych plików. Jest to przypięta kopia kodu, nie wspólny pakiet monorepozytorium.
+
+Aktualizacja renderowania napisów obejmuje płynne pozycjonowanie ruchomych wierszy oraz layouty KFN (scroll, voice, voicePair, caption), podświetlanie i efekty sylab. Importer KFN i adapter podglądu korzystają z tej samej rewizji co odtwarzacz. Istniejące pliki KJ nie są automatycznie migrowane: jeśli zostały skonwertowane przed dodaniem pola `kfnLayout`, ponowny import źródłowego KFN jest potrzebny, aby uzyskać nowe reguły układu. Zachowaj kopię wcześniejszej edycji.
+
 
 ```sh
 npm run build:renderer

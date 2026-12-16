@@ -8,3 +8,10 @@ __pycache__/
 
 .build-cache/
 vendor/
+
+# Local release settings and signing keys
+/.karajoy-studio-release.json
+/.karajoy-studio-release.json.*
+/.karajoy-release.json
+*.pem
+*.pfx

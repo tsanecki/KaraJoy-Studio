@@ -41,5 +41,18 @@ ipcMain.handle('studio:aiCancel',e=>{if(e.sender!==win?.webContents||e.senderFra
 handle('studio:aiDiscard',async()=>{await clearAI();return true;});
 handle('studio:aiCommit',async(m,includeStems)=>{if(!aiResult)throw Error('Brak wyniku AI');const k=bundle(m);K.validate(k,{draft:true});const staged=[];let total=[...k.files.values()].reduce((s,b)=>s+b.length,0);if(includeStems===true)for(const s of aiResult.stems){const bytes=await boundedRead(s.path);total+=bytes.length;if(total>K.MAX-1024*1024)throw Error('Ścieżki przekroczyłyby limit KJ 256 MiB');const a=K.makeAsset(s.name,bytes);staged.push({a,bytes,role:s.role});}for(const {a,bytes,role} of staged){doc.files.set(a.path,bytes);added.add(a.path);}await clearAI();return staged.map(({a,role})=>({asset:a,track:{asset:a.id,name:a.name,role,gain:1}}));});
 app.on('before-quit',()=>{if(aiControl){aiControl.cancelled=true;AI.killTree(aiControl.child);}if(aiResult)require('node:fs').rmSync(aiResult.dir,{recursive:true,force:true});});
-app.whenReady().then(()=>{win=new BrowserWindow({width:1450,height:950,minWidth:900,minHeight:680,backgroundColor:'#141821',title:'KaraJoy Studio',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.loadFile(path.join(__dirname,'index.html'));});
+let updatesEnabled = false;
+function trustedUpdate(event, owner) {
+  if (!owner || owner.isDestroyed() || event.sender !== owner.webContents ||
+      event.senderFrame !== owner.webContents.mainFrame) throw Error('Forbidden');
+}
+ipcMain.handle('studio:version', event => {
+  trustedUpdate(event, win);
+  return {version:app.getVersion(), enabled:updatesEnabled};
+});
+app.whenReady().then(()=>{win=new BrowserWindow({width:1450,height:950,minWidth:900,minHeight:680,backgroundColor:'#141821',title:'KaraJoy Studio',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
+try {
+  updatesEnabled = !!require('./updates.cjs').attach(win,app,ipcMain,trustedUpdate);
+} catch(error) { console.warn('Aktualizacje Studio niedostępne',error.message); }
+win.loadFile(path.join(__dirname,'index.html'));});
 app.on('window-all-closed',()=>app.quit());

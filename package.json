@@ -1,6 +1,6 @@
 {
   "name": "karajoy-studio",
-  "version": "0.4.2",
+  "version": "0.5.1",
   "private": true,
   "description": "Offline karaoke editor with local AI and Windows AI installer",
   "main": "src/main.cjs",
@@ -15,6 +15,7 @@
     "test:compat": "node --test test/compat.test.cjs",
     "build:renderer": "node scripts/build-renderer.cjs",
     "build:win:editor-only": "electron-builder --win nsis portable --x64",
+    "build:win:release": "node scripts/check-win-ai.cjs && electron-builder --config release-config.cjs --win nsis --x64 --publish never",
     "build:win:ai": "node scripts/check-win-ai.cjs && electron-builder --config build/windows/electron-builder.json --win nsis --x64"
   },
   "devDependencies": {
@@ -48,5 +49,8 @@
     "asarUnpack": [
       "src/ai/**/*"
     ]
+  },
+  "dependencies": {
+    "electron-updater": "6.8.12"
   }
 }

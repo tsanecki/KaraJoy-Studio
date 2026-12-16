@@ -11,10 +11,46 @@ const MilkDrop=(()=>{
  parse(0,0);if(i!==ts.length)throw Error('Unexpected expression token');statements.push([match[1].toLowerCase(),code]);}}return statements;}
  function run(program,env){for(const [name,code] of program){const s=[];for(const [kind,v] of code){if(kind==='n')s.push(v);else if(kind==='v')s.push(Object.hasOwn(env,v)?safe(env[v]):0);else if(kind==='neg')s.push(-s.pop());else if(kind==='o'){const b=s.pop(),a=s.pop();s.push(safe(op[v](a,b)));}else{const [n,f]=fun[v];s.push(safe(f(...s.splice(-n))));}}env[name]=safe(s[0]);}return env;}
  const env=(...sources)=>Object.assign(Object.create(null),...sources);
- function parsePreset(text){if(typeof text!=='string'||text.length>262144)throw Error('MilkDrop preset size');const m=new Map();let section=false;for(const line of text.split(/\r?\n|\r/)){const s=line.trim();if(/^\[/.test(s)){if(section)break;section=/^\[preset\d+\]$/i.test(s);continue;}if(!section||!s||s.startsWith('//'))continue;const i=s.indexOf('=');if(i>0)m.set(s.slice(0,i).trim().toLowerCase(),s.slice(i+1));}if(!section||!m.size)throw Error('Missing MilkDrop preset section');const warnings=[];const script=prefix=>{const values=[...m].filter(([k])=>k.startsWith(prefix)&&/^\d+$/.test(k.slice(prefix.length))).sort((a,b)=>+a[0].slice(prefix.length)-+b[0].slice(prefix.length)).map(x=>x[1]);try{return compile(values);}catch(e){warnings.push(prefix+': '+e.message);return [];}};
+ function parsePreset(text,{butterchurn=false}={}){if(typeof text!=='string'||text.length>262144)throw Error('MilkDrop preset size');const m=new Map();let section=false;for(const line of text.split(/\r?\n|\r/)){const s=line.trim();if(/^\[/.test(s)){if(section)break;section=/^\[preset\d+\]$/i.test(s);continue;}if(!section||!s||s.startsWith('//'))continue;const i=s.indexOf('=');if(i>0)m.set(s.slice(0,i).trim().toLowerCase(),s.slice(i+1));}if(!section||!m.size)throw Error('Missing MilkDrop preset section');const warnings=[];const script=prefix=>{const values=[...m].filter(([k])=>k.startsWith(prefix)&&/^\d+$/.test(k.slice(prefix.length))).sort((a,b)=>+a[0].slice(prefix.length)-+b[0].slice(prefix.length)).map(x=>x[1]);try{return compile(values);}catch(e){warnings.push(prefix+': '+e.message);return [];}};
  const get=(k,d)=>num(m.get(k),d), base=env({zoom:get('zoom',1),rot:get('rot',0),cx:get('cx',.5),cy:get('cy',.5),dx:get('dx',0),dy:get('dy',0),sx:get('sx',1),sy:get('sy',1),decay:get('fdecay',.96),warp:get('warp',0),wave_r:get('wave_r',.5),wave_g:get('wave_g',.8),wave_b:get('wave_b',1),wave_a:get('fwavealpha',.8),wave_scale:get('fwavescale',1),wave_x:get('wave_x',.5),wave_y:get('wave_y',.5),wave_mode:get('nwavemode',0)});
  const waves=[];for(let i=0;i<4;i++){const p='wavecode_'+i+'_';if(!get(p+'enabled',0))continue;waves.push({id:i,samples:clamp(Math.round(get(p+'samples',128)),2,512),spectrum:!!get(p+'bspectrum',0),dots:!!get(p+'busedots',0),thick:!!get(p+'bdrawthick',0),additive:!!get(p+'badditive',0),scaling:clamp(get(p+'scaling',1),0,100),base:env({r:get(p+'r',1),g:get(p+'g',1),b:get(p+'b',1),a:get(p+'a',1)}),init:script('wave_'+i+'_per_frame_init'),frame:script('wave_'+i+'_per_frame'),point:script('wave_'+i+'_per_point')});}
- if([...m].some(([k,v])=>/^per_pixel_\d+$/.test(k)&&v.trim()))warnings.push('per_pixel mesh warp not rendered');if([...m].some(([k,v])=>/^shapecode_\d+_enabled$/.test(k)&&+v))warnings.push('custom shapes not rendered');if([...m].some(([k,v])=>/^(warp|comp)_\d+$/.test(k)&&v.trim()))warnings.push('shader code not executed');if(get('fvideoechoalpha',0)||get('bbrighten',0)||get('bdarken',0)||get('bsolarize',0)||get('binvert',0))warnings.push('video echo/postprocessing not rendered');return {base,waves,init:script('per_frame_init_'),frame:script('per_frame_'),warnings};}
+ // Legacy callers render with Canvas 2D and need its original diagnostics.
+ if(!butterchurn){
+ if([...m].some(([k,v])=>/^per_pixel_\d+$/.test(k)&&v.trim()))warnings.push('per_pixel mesh warp not rendered');
+  if([...m].some(([k,v])=>/^shapecode_\d+_enabled$/.test(k)&&+v))warnings.push('custom shapes not rendered');
+  if([...m].some(([k,v])=>/^(warp|comp)_\d+$/.test(k)&&v.trim()))warnings.push('shader code not executed');
+  if(get('fvideoechoalpha',0)||get('bbrighten',0)||get('bdarken',0)||get('bsolarize',0)||get('binvert',0))warnings.push('video echo/postprocessing not rendered');
+  return {base,waves,init:script('per_frame_init_'),frame:script('per_frame_'),warnings};
+ }
+ // Numeric fields only. Neither external textures nor shader text enter WebGL.
+ const extra={};
+ const aliases={fgammaadj:'gammaadj',fvideoechozoom:'echo_zoom',fvideoechoalpha:'echo_alpha',
+   nvideoechoorientation:'echo_orient',badditivewaves:'additivewave',bwavedots:'wave_dots',
+   bwavethick:'wave_thick',fwavesmoothing:'wave_smoothing',fwaveparam:'wave_mystery',
+   btexwrap:'wrap',bdarkencenter:'darken_center',bbrighten:'brighten',bdarken:'darken',
+   bsolarize:'solarize',binvert:'invert',fwarpanimspeed:'warpanimspeed',fwarpscale:'warpscale',
+   fzoomexponent:'zoomexp'};
+ for(const [key,name] of Object.entries(aliases))if(m.has(key))extra[name]=get(key,0);
+ for(const key of 'ob_size ob_r ob_g ob_b ob_a ib_size ib_r ib_g ib_b ib_a mv_x mv_y mv_dx mv_dy mv_l mv_r mv_g mv_b mv_a'.split(' ')){
+   if(m.has(key))extra[key]=get(key,0);
+ }
+ const pixel=script('per_pixel_');
+ if(pixel.reduce((n,entry)=>n+entry[1].length,0)>160)warnings.push('per_pixel instruction budget exceeded');
+ const shapes=[];
+ for(let i=0;i<4;i++){
+   const prefix='shapecode_'+i+'_';
+   if(!get(prefix+'enabled',0))continue;
+   if(get(prefix+'textured',0)){warnings.push('textured shapes not supported');continue;}
+   const values={enabled:1,sides:clamp(Math.round(get(prefix+'sides',4)),3,100)};
+   for(const key of 'additive thickoutline x y rad ang r g b a r2 g2 b2 a2 border_r border_g border_b border_a'.split(' ')){
+     if(m.has(prefix+key))values[key]=get(prefix+key,0);
+   }
+   shapes.push({id:i,values,init:script('shape_'+i+'_init'),frame:script('shape_'+i+'_per_frame')});
+ }
+ if([...m].some(([k,v])=>/^(warp|comp)_\d+$/.test(k)&&v.trim()))warnings.push('shader code not executed');
+ const bundledName=/^\/\/ KJ-Butterchurn-1 ([^\r\n]{1,256})\r?$/m.exec(text)?.[1];
+ return {bundledName,base,waves,extra,pixel,shapes,init:script('per_frame_init_'),frame:script('per_frame_'),warnings};
+ }
  const N=128, silence=()=>({wave:Array(N).fill(0),spectrum:Array(N).fill(0),bass:0,mid:0,treb:0});
  function audioFrame(a){if(!a||!Array.isArray(a.wave)||!Array.isArray(a.spectrum)||a.wave.length!==N||a.spectrum.length!==N)return silence();return {wave:a.wave.map(v=>clamp(safe(v),-1,1)),spectrum:a.spectrum.map(v=>clamp(safe(v),0,1)),...Object.fromEntries(['bass','mid','treb'].map(k=>[k,clamp(safe(a[k]),0,4)]))};}
  function readAnalyser(a){if(!a)return silence();const f=new Uint8Array(a.frequencyBinCount),w=new Float32Array(a.fftSize);a.getByteFrequencyData(f);a.getFloatTimeDomainData(w);const wave=Array.from({length:N},(_,i)=>w[Math.floor(i*w.length/N)]),spectrum=Array.from({length:N},(_,i)=>f[Math.min(f.length-1,Math.floor(i*f.length/N))]/255);const hz=a.context.sampleRate/a.fftSize,band=(lo,hi)=>{let sum=0,count=0;for(let i=Math.max(1,Math.floor(lo/hz));i<Math.min(f.length,Math.ceil(hi/hz));i++){sum+=f[i]/255;count++;}return count?sum/count*2:0;};return audioFrame({wave,spectrum,bass:band(30,250),mid:band(250,2500),treb:band(2500,10000)});}

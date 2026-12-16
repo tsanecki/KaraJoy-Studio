@@ -6,14 +6,51 @@ ROOT="$PWD"
 if [[ $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
   echo 'Run on x86_64 Linux.' >&2; exit 1
 fi
-mode=${1:---docker}
-if [[ "$mode" == --help ]]; then
-  echo 'Usage: ./build-windows.sh [--docker|--local|--prepare-only]'; exit 0
+usage() {
+  echo 'Usage: bash build-windows.sh [--release] [--docker|--local] | --prepare-only | --exe | --zip'
+}
+release=0
+mode=''
+for arg in "$@"; do
+  case "$arg" in
+    --help|-h) usage; exit 0 ;;
+    --release) release=1 ;;
+    --exe|--zip|--docker|--local|--prepare-only)
+      [[ -z "$mode" ]] || { usage >&2; exit 2; }
+      mode="$arg" ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+if [[ "$mode" == --zip || "$mode" == --exe ]]; then
+  (( release == 0 )) || { usage >&2; exit 2; }
+  if [[ "$mode" == --zip ]]; then
+    # Editor-only portable archive. AI setup requires the installer.
+    node -e 'if (+process.versions.node.split(".")[0]<22) process.exit(1)' || exit 1
+    npm ci --include=dev
+    npm run check
+    npm test
+    ./node_modules/.bin/electron-builder --win zip --x64 --publish never \
+      --config.win.signAndEditExecutable=false --config.directories.output=dist/windows-x64-zip \
+      --config.win.artifactName='KaraJoy-Studio-${version}-Windows-x64.zip'
+    version=$(node -p 'require("./package.json").version')
+    (cd dist/windows-x64-zip && sha256sum "KaraJoy-Studio-$version-Windows-x64.zip" > SHA256SUMS.txt)
+    exit 0
+  fi
+  mode=--local
 fi
-case "$mode" in --docker|--local|--prepare-only) ;; *) echo 'Unknown option' >&2; exit 2;; esac
+if (( release )); then
+  [[ "$mode" != --prepare-only ]] || { usage >&2; exit 2; }
+  mode=${mode:---local}
+  node -e 'if (+process.versions.node.split(".")[0]<22) process.exit(1)' || { echo 'Node.js 22+ required on host' >&2; exit 1; }
+  node release.cjs prepare
+else
+  mode=${mode:---docker}
+fi
 for cmd in curl sha256sum tar unzip python3; do command -v "$cmd" >/dev/null || { echo "Missing $cmd" >&2; exit 1; }; done
 if [[ "$mode" == --docker ]]; then command -v docker >/dev/null || { echo 'Install Docker, or use --local with Wine.' >&2; exit 1; }; fi
 if [[ "$mode" == --local ]]; then
+  export WINEPREFIX="${WINEPREFIX:-${XDG_CACHE_HOME:-$HOME/.cache}/karajoy/wine-build-v1}"
+  mkdir -p -- "$WINEPREFIX"
   for cmd in node npm wine; do command -v "$cmd" >/dev/null || { echo "Missing $cmd" >&2; exit 1; }; done
   node -e 'if (+process.versions.node.split(".")[0]<22) process.exit(1)' || { echo 'Node.js 22+ required' >&2; exit 1; }
 fi
@@ -73,19 +110,26 @@ printf 'python_archive=%s\npython_sha256=%s\nffmpeg_url=%s\nffmpeg_sha256=%s\n' 
 rm -rf -- vendor/win-ai vendor/ffmpeg
 mv -- "$stage/win-ai" "$stage/ffmpeg" vendor/
 if [[ "$mode" == --prepare-only ]]; then echo 'Windows runtime resources prepared.'; exit 0; fi
+build_script=build:win:ai
+if (( release )); then build_script=build:win:release; fi
 if [[ "$mode" == --docker ]]; then
   # Isolate Linux node_modules in a temporary Docker volume, and reuse downloads.
   docker run --rm --platform linux/amd64 \
-    -v "$ROOT:/project" -v /project/node_modules \
+    -v "$ROOT:/project" -v /project/node_modules -e STUDIO_BUILD="$build_script" \
     -v "$CACHE:/root/.cache/karajoy" \
     -e ELECTRON_CACHE=/root/.cache/karajoy/electron \
     -e ELECTRON_BUILDER_CACHE=/root/.cache/karajoy/electron-builder \
     -w /project "${KARAJOY_BUILDER_IMAGE:-electronuserland/builder:wine}" \
-    bash -lc 'if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi; npm run check && npm test && npm run build:win:ai'
+    bash -lc 'set -e; npm ci --include=dev; npm run check; npm test; npm run "$STUDIO_BUILD"'
 else
-  if [[ -f package-lock.json ]]; then npm ci; else npm install --no-audit --no-fund; fi
+  npm ci --include=dev
   npm run check
   npm test
-  npm run build:win:ai
+  npm run "$build_script"
+fi
+if (( release )); then
+  node release.cjs sign
+  echo 'Ready in dist/windows-release'
+  exit 0
 fi
 find dist -maxdepth 1 -name 'KaraJoy-Studio-*-Windows-x64-AI-Setup.exe' -type f -print -exec sha256sum {} \;

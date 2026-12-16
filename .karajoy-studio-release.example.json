@@ -1,0 +1,5 @@
+{
+  "baseUrl": "https://example.org/updates/karajoy-studio/stable",
+  "remoteDir": "/srv/www/updates/karajoy-studio/stable",
+  "sshPort": 22
+}
