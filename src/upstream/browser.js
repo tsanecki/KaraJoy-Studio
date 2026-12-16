@@ -62,7 +62,13 @@ function kfnRows(l,t){
  for(let i=0;i<rows.length;i++){
   const row=rows[i],last=row.segments.at(-1);
   if(!last)continue;
-  if(kind==='scroll'){
+  if(kind==='diagonal'){
+   const lead=l.lookAhead??5000,hold=l.hold??200,start=row.start-lead,end=row.end+hold;
+   if(t<start||t>end)continue;
+   const delta=(row.start-t)/1000;
+   const fadeIn=l.fadeIn?clamp((t-start)/l.fadeIn):1,fadeOut=l.fadeOut?clamp((end-t)/l.fadeOut):1;
+   result.push({row,x:delta*l.kfnMotion.x,y:(delta-1/3)*l.kfnMotion.y,opacity:Math.min(fadeIn,fadeOut)});
+  }else if(kind==='scroll'){
    const speed=number(l.kfnSpeed)?clamp(l.kfnSpeed,.25,4):1;
    const delta=((row.start+last.start)/2-t)*speed;
    if(Math.abs(delta)>5000)continue;
@@ -355,22 +361,23 @@ let canvas,ctx,song,media=new Map(),seq=0,visualAudio=MilkDrop.silence(),lyricPr
 let report=()=>{};const status=s=>report(s);
 function text(layer,t){
  const l=TextEffects.style(layer,t),nominal=l.fontSize||56;
- const font=size=>`${l.fontWeight||'bold'} ${size}px ${l.fontAsset?'kj-'+l.fontAsset+', sans-serif':l.fontFamily?'"'+l.fontFamily+'", sans-serif':'sans-serif'}`;
+ const fallback=/^(times new roman|times|georgia|cambria|palatino|garamond)$/i.test(l.fontFamily||'')?'serif':'sans-serif';
+ const font=size=>`${l.fontStyle||'normal'} ${l.fontWeight||'bold'} ${size}px ${l.fontAsset?'kj-'+l.fontAsset+', '+fallback:l.fontFamily?'"'+l.fontFamily+'", '+fallback:fallback}`;
  ctx.font=font(nominal);ctx.textBaseline='middle';ctx.textAlign='start';ctx.lineJoin='round';ctx.lineWidth=l.frame==='none'?0:l.outlineWidth??4;
  const imported=song.manifest.extensions?.source?.format==='KFN';
- const layout=imported&&['scroll','voice','voicePair','caption'].includes(l.kfnLayout)?l.kfnLayout:null;
+ const layout=imported&&['scroll','voice','voicePair','caption','diagonal'].includes(l.kfnLayout)?l.kfnLayout:null;
  const active=layout?TextEffects.kfnRows(l,t):Pagination.layout(l,t);if(!active.length)return false;let visible=false;
  const movingOffsets=!layout&&l.trajectory&&!l.pagination?TextEffects.movingRowOffsets(active,l,t):null;
  const prefs=LyricGuides.normalize(lyricPreferences),mode=LyricGuides.mode(prefs,l.highlightMode),showBall=prefs.guide==='ball'||prefs.guide==='both',showStart=prefs.guide==='start'||prefs.guide==='both';
  const countdown=showStart?LyricGuides.nextRow(active,t,l.lookAhead):null;
  const singingRow=showBall?active.find(({row})=>LyricGuides.activeSegment(row,t))?.row:null;
- const aspect=(l.aspectRatio??1)*(!layout?1:layout==='scroll' ? 0.90 : 0.70),depth=TextEffects.project(l.depth??0);
+ const aspect=(l.aspectRatio??1)*(!layout?1:layout==='diagonal'?0.65:layout==='scroll' ? 0.90 : 0.70),depth=TextEffects.project(l.depth??0);
  ctx.translate(l.offsetX??0,l.offsetY??0);
  for(let n=0;n<active.length;n++){
   const {row:r,slot,slots,preview}=active[n];ctx.font=font(nominal);const natural=r.segments.reduce((a,p)=>a+ctx.measureText(p.text).width,0);
   const size=nominal*(imported?Timeline.fitRowScale(natural*aspect*depth,canvas.width,Timeline.state(l,t).x+(l.offsetX??0),l.alignment,l.outlineWidth??4):1);ctx.font=font(size);
   const w=r.segments.reduce((a,p)=>a+ctx.measureText(p.text).width,0),appearance=layout?active[n]:preview?{opacity:1,y:0}:Timeline.appearance(l,r,t),m=layout||preview?{x:0,y:0,rotation:0,scale:1}:TextEffects.rowTransform(l.trajectory,r,t,l.lookAhead,l.hold);
-  const rowX=l.alignment==='left'?-canvas.width*.42:l.alignment==='right'?canvas.width*.42:0;
+  const rowX=(l.alignment==='left'?-canvas.width*.42:l.alignment==='right'?canvas.width*.42:0)+(layout==='diagonal'?appearance.x:0);
   let x=l.alignment==='left'?0:l.alignment==='right'?-w:-w/2;
   const y=layout?appearance.y:(movingOffsets?movingOffsets[n]:slot-(slots-1)/2)*nominal*1.25+(l.trajectory?0:appearance.y);
   ctx.save();ctx.translate(rowX+m.x,y+m.y);ctx.rotate(m.rotation*Math.PI/180);ctx.scale(aspect*depth*m.scale,depth*m.scale);ctx.globalAlpha*=appearance.opacity;
@@ -380,24 +387,31 @@ function text(layer,t){
    const width=ctx.measureText(p.text).width,ratio=mode==='none'?0:
     layout&&mode==='wipe'&&prefs.fill==='file'?TextEffects.kfnHighlight(layout,p,r,t):TextEffects.highlight(mode,p,t),a=Timeline.state(p,t),e=TextEffects.lyricTransform(l,r,p,t);
    const ball=p===singing?LyricGuides.ball(p,t,width,size):null;
-   // Escape zoom uses the stage's vertical centre as its projection origin.
+   // Escape zoom uses the stage centre as its projection origin.
    // Convert the screen-space displacement back into the row's local axes;
    // the guide below remains outside this syllable-only transformation.
    if(l.activeEffect?.hideAfter&&e.scale>1){
-    const theta=m.rotation*Math.PI/180,layerY=Timeline.state(layer,t).y;
+    const theta=m.rotation*Math.PI/180,layerPos=Timeline.state(layer,t),layerY=layerPos.y;
     const stageY=layerY+(l.offsetY??0)+y+m.y+
      Math.sin(theta)*(x+a.x+width/2)*aspect*depth*m.scale+
      Math.cos(theta)*a.y*depth*m.scale;
     const shift=(stageY-(canvas.height??720)/2)*(e.scale-1);
-    e.x+=Math.sin(theta)*shift/(aspect*depth*m.scale);
-    e.y+=Math.cos(theta)*shift/(depth*m.scale);
+    // Calibrated diagonal escape projects away from both axes of the
+    // scene centre. Preserve the old Y-only projection for other profiles.
+    const stageX=layerPos.x+(l.offsetX??0)+rowX+m.x+
+     Math.cos(theta)*(x+a.x+width/2)*aspect*depth*m.scale-
+     Math.sin(theta)*a.y*depth*m.scale;
+    const shiftX=layout==='diagonal'?(stageX-canvas.width/2)*(e.scale-1):0;
+    e.x+=(Math.cos(theta)*shiftX+Math.sin(theta)*shift)/(aspect*depth*m.scale);
+    e.y+=(-Math.sin(theta)*shiftX+Math.cos(theta)*shift)/(depth*m.scale);
    }
    ctx.save();ctx.translate(x+a.x+e.x+width/2,a.y+e.y);ctx.rotate((a.rotation+e.rotation)*Math.PI/180);ctx.scale(a.scaleX*e.scale,a.scaleY*e.scale);ctx.translate(-width/2,0);ctx.globalAlpha*=Math.max(0,Math.min(1,a.opacity*(e.opacity??1)));
    if(ctx.globalAlpha>0&&p.text.trim())visible=true;
    if(l.frame==='shadow'||l.frame==='glow'){ctx.shadowColor=l.outline||'#000';ctx.shadowBlur=l.frame==='glow'?Math.max(4,size*.2):Math.max(2,size*.06);ctx.shadowOffsetX=l.frame==='shadow'?size*.06:0;ctx.shadowOffsetY=ctx.shadowOffsetX;}
-   ctx.strokeStyle=l.outline||'#000';if(ctx.lineWidth>0&&l.frame!=='none'&&l.frame!=='shadow'&&l.frame!=='glow')ctx.strokeText(p.text,0,0);
-   ctx.fillStyle=p.fill||l.fill||'#fff';ctx.fillText(p.text,0,0);
-   if(ratio>0){ctx.save();ctx.beginPath();ctx.rect(-ctx.lineWidth,-size*1.5,width*ratio+ctx.lineWidth+(ratio===1?ctx.lineWidth:0),size*3);ctx.clip();if(l.activeOutline&&ctx.lineWidth>0&&l.frame!=='none'&&l.frame!=='shadow'&&l.frame!=='glow'){ctx.strokeStyle=l.activeOutline;ctx.strokeText(p.text,0,0)}ctx.fillStyle=p.highlight||l.highlight||'#ffe25a';ctx.fillText(p.text,0,0);ctx.restore()}
+   const direct=layout==='diagonal'&&ratio===1;
+   ctx.strokeStyle=(direct?l.activeOutline:l.outline)||l.outline||'#000';if(ctx.lineWidth>0&&l.frame!=='none'&&l.frame!=='shadow'&&l.frame!=='glow')ctx.strokeText(p.text,0,0);
+   ctx.fillStyle=direct?(p.highlight||l.highlight||'#ffe25a'):(p.fill||l.fill||'#fff');ctx.fillText(p.text,0,0);
+   if(ratio>0&&!direct){ctx.save();ctx.beginPath();ctx.rect(-ctx.lineWidth,-size*1.5,width*ratio+ctx.lineWidth+(ratio===1?ctx.lineWidth:0),size*3);ctx.clip();if(l.activeOutline&&ctx.lineWidth>0&&l.frame!=='none'&&l.frame!=='shadow'&&l.frame!=='glow'){ctx.strokeStyle=l.activeOutline;ctx.strokeText(p.text,0,0)}ctx.fillStyle=p.highlight||l.highlight||'#ffe25a';ctx.fillText(p.text,0,0);ctx.restore()}
    ctx.restore();
    if(ball)LyricGuides.drawBall(ctx,{...ball,x:x+a.x+ball.x,y:a.y+ball.y});
    x+=width;

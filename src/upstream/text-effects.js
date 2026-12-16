@@ -57,7 +57,13 @@ function kfnRows(l,t){
  for(let i=0;i<rows.length;i++){
   const row=rows[i],last=row.segments.at(-1);
   if(!last)continue;
-  if(kind==='scroll'){
+  if(kind==='diagonal'){
+   const lead=l.lookAhead??5000,hold=l.hold??200,start=row.start-lead,end=row.end+hold;
+   if(t<start||t>end)continue;
+   const delta=(row.start-t)/1000;
+   const fadeIn=l.fadeIn?clamp((t-start)/l.fadeIn):1,fadeOut=l.fadeOut?clamp((end-t)/l.fadeOut):1;
+   result.push({row,x:delta*l.kfnMotion.x,y:(delta-1/3)*l.kfnMotion.y,opacity:Math.min(fadeIn,fadeOut)});
+  }else if(kind==='scroll'){
    const speed=number(l.kfnSpeed)?clamp(l.kfnSpeed,.25,4):1;
    const delta=((row.start+last.start)/2-t)*speed;
    if(Math.abs(delta)>5000)continue;

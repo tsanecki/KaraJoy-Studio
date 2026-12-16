@@ -1,0 +1,12 @@
+{
+  "baseCommit": "d0142bd2b04e5987c2524cca94fe3309fb386629",
+  "textCommit": "a695f3ec390c881ec17d8895f68aa0fd17b84771",
+  "baseRendererBlob": "855af94810932deb78620b0cb32d755aac1a753c",
+  "sourceImportBlob": "5481dc8a2bb0dc227512f0dfead84a236870886a",
+  "textFragmentSha256": "8f057ada23cb8c773f023fec8b7a021412f0a1c2acc47d64a70cc38c548d4d00",
+  "baseRenderTailSha256": "e9e9e512a24a550b458d841cc456c3e37ceb44d61259919cc4acf5af6d00f591",
+  "retainedModules": [
+    "lyric-guides.js",
+    "instrumental-breaks.js"
+  ]
+}

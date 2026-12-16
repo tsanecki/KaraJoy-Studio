@@ -145,15 +145,14 @@ Edycja integruje się z Undo/Redo, automatycznym zapisem i walidatorem. Wersja K
 
 ## Kod współdzielony z KaraJoy
 
-Rewizja: `dfa56c33322df9fa88cc44ef4ea16b125e790978` (https://github.com/tsanecki/KaraJoy). Moduły upstream mają sumy Git blob zapisane w `scripts/player-sha.json`. `src/upstream/render-functions.txt` to wydzielone funkcje rysujące, `scripts/renderer-adapter.txt` to adapter Studio. `src/upstream/browser.js` jest generowany z tych plików. Jest to przypięta kopia kodu, nie wspólny pakiet monorepozytorium.
+Rewizja renderowania tekstu: `a695f3ec390c881ec17d8895f68aa0fd17b84771` (https://github.com/tsanecki/KaraJoy). Renderowanie tła, multimediów, wizualizacji oraz wskaźniki tekstowe pozostają z poprzedniej rewizji `d0142bd2b04e5987c2524cca94fe3309fb386629`. Moduły upstream mają sumy Git blob zapisane w `scripts/player-sha.json`; `scripts/player-text-pins.json` zapisuje obie rewizje, sumy fragmentów i oryginalnego importera. Importer KFN wyłącza trzy zmiany dotyczące tła z nowszej rewizji. `src/upstream/render-functions.txt` zawiera funkcję rysowania tekstu z nowego odtwarzacza oraz pozostałe funkcje z poprzedniej rewizji; `scripts/renderer-adapter.txt` to adapter Studio. `src/upstream/browser.js` jest generowany z tych plików.
 
-Aktualizacja renderowania napisów obejmuje płynne pozycjonowanie ruchomych wierszy oraz layouty KFN (scroll, voice, voicePair, caption), podświetlanie i efekty sylab. Importer KFN i adapter podglądu korzystają z tej samej rewizji co odtwarzacz. Istniejące pliki KJ nie są automatycznie migrowane: jeśli zostały skonwertowane przed dodaniem pola `kfnLayout`, ponowny import źródłowego KFN jest potrzebny, aby uzyskać nowe reguły układu. Zachowaj kopię wcześniejszej edycji.
-
+Aktualizacja obejmuje ukośne trajektorie KFN, stałą prędkość przesuwania, nowy czas efektu sylab, projekcję tekstu i styl czcionki (w tym kursywę z zakodowanych parametrów KFN). W Projektancie efektów można regulować wektor ruchu profilu ukośnego lub przywrócić zwykłą krzywą. Istniejące pliki KJ nie są automatycznie migrowane: aby uzyskać nowe parametry importu dla dawniej skonwertowanych KJ, ponownie zaimportuj źródłowy KFN. Zachowaj kopię wcześniejszej edycji. Renderowanie pozostaje przybliżeniem KFN, ale Studio używa tych samych funkcji tekstowych co odtwarzacz.
 
 ```sh
 npm run build:renderer
 npm run sync:player
-# Alternatywnie, z lokalnej kopii KaraJoy w tej samej rewizji:
+# Alternatywnie, z lokalnej kopii KaraJoy w przypiętej rewizji tekstu (lub po poprawce samego tła):
 node scripts/sync-player.cjs /sciezka/do/KaraJoy
 ```
 
