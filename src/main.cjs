@@ -16,6 +16,16 @@ async function boundedRead(p){const s=await fs.stat(p);if(!s.isFile()||s.size>K.
 function handle(name,fn){ipcMain.handle(name,async(e,...args)=>{if(e.sender!==win?.webContents||e.senderFrame!==win.webContents.mainFrame)throw Error('Forbidden');if(busy)throw Error('Inna operacja w toku');busy=true;try{return await fn(...args);}finally{busy=false;}});}
 handle('studio:new',async()=>{await clearAI();doc=K.create();filename=null;added=new Set();return model();});
 handle('studio:open',async()=>{const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'KaraJoy song',extensions:['kj']}]});if(r.canceled)return null;const p=r.filePaths[0],next=K.decode(await boundedRead(p));verify(next);await clearAI();doc=next;filename=p;added=new Set();return model();});
+handle('studio:preset',async name=>{
+  const presets=require('./preset-assets.cjs');
+  if(name!==null)return presets.store(doc,added,name+'.milk',presets.encode(name));
+  const result=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'MilkDrop',extensions:['milk']}]});
+  if(result.canceled)return null;
+  const file=result.filePaths[0];
+  if(path.extname(file).toLowerCase()!=='.milk'||(await fs.stat(file)).size>262144)
+    throw Error('Wybierz plik .milk do 256 KiB.');
+  return presets.store(doc,added,path.basename(file),await boundedRead(file));
+});
 handle('studio:asset',async(kind)=>{const exts=kind==='audio'?['mp3','wav','ogg','oga','opus','flac','m4a','aac']:kind==='image'?['jpg','jpeg','png','gif','webp','bmp']:kind==='video'?['webm','mp4']:null;if(!exts)throw Error('Nieznany typ');const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:kind,extensions:exts}]});if(r.canceled)return null;const p=r.filePaths[0];if(!exts.includes(path.extname(p).slice(1).toLowerCase()))throw Error('Niepoprawne rozszerzenie');const bytes=await boundedRead(p);const a=K.makeAsset(p,bytes);const total=[...doc.files.values()].reduce((s,b)=>s+b.length,0)+bytes.length;if(total>K.MAX)throw Error('Przekroczono limit zasobów KJ (256 MiB)');doc.files.set(a.path,bytes);added.add(a.path);return a;});
 handle('studio:bytes',async(p)=>{if(typeof p!=='string'||!p.startsWith('assets/')||!doc.files.has(p))throw Error('Brak zasobu');return new Uint8Array(doc.files.get(p));});
 handle('studio:save',async(m,saveAs)=>{if(!m||!m.manifest||!m.scene)throw Error('Brak projektu');let target=filename;if(saveAs||!target){const r=await dialog.showSaveDialog(win,{defaultPath:target||'piosenka.kj',filters:[{name:'KaraJoy song',extensions:['kj']}]});if(r.canceled)return null;target=r.filePath;if(!target.toLowerCase().endsWith('.kj'))target+='.kj';}const files=new Map(doc.files),used=new Set(m.manifest.assets.map(a=>a.path));for(const p of added)if(!used.has(p))files.delete(p);const candidate={manifest:m.manifest,scene:m.scene,files};verify(candidate);const b=K.encode(candidate);const tmp=target+'.'+randomUUID()+'.tmp';try{await fs.writeFile(tmp,b,{flag:'wx'});await fs.rename(tmp,target);}finally{await fs.rm(tmp,{force:true}).catch(()=>{});}filename=target;doc.manifest=m.manifest;doc.scene=m.scene;return {path:target};});
