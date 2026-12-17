@@ -47,10 +47,10 @@ test('both codecs reject invalid new profile data',()=>{
   const k=fixture();mutate(layer(k));assert.throws(()=>K.encode(k),/styl tekstu/);assert.throws(()=>P.encode(k),/lyric style/);
  }
 });
-test('Studio background import is intentionally unchanged',()=>{
- assert.equal(fixture().scene.background,'#10182c');
+test('Studio background import follows current player',()=>{
+ assert.equal(fixture().scene.background,'#000000');
  const fallback=fixture({bg:'[Eff0]\nID=51\nColor=#123456\n',image:true});
- assert.equal(fallback.scene.background,'#10182c');assert.ok(fallback.scene.layers.some(x=>x.type==='image'&&x.opacity===.65));assert.ok(!fallback.scene.layers.some(x=>x.type==='solid'));
+ assert.equal(fallback.scene.background,'#000000');assert.ok(fallback.scene.layers.some(x=>x.type==='solid'&&x.fill==='#123456'));assert.ok(!fallback.scene.layers.some(x=>x.type==='image'));
  const image=fixture({bg:'[Eff0]\nID=51\nColor=#123456\nLibImage=a.png\n',image:true});
  assert.equal(image.scene.background,'#123456');assert.ok(image.scene.layers.some(x=>x.type==='image'));
 });
