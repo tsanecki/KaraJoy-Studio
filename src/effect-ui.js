@@ -18,7 +18,6 @@ function eventEditor(profile,kind,properties,assets,feature,version){heading('Zd
 function eTypeGravity(type){return type==='bubbles'?-30:type==='glitter'?15:320;}
 function particleEditor(l){
  heading('Efekty cząsteczkowe');
- msg('Grawitacja: od −1200 do 1200. Wpisz np. -650, aby cząstki unosiły się jak ogień.');
  const r=row();control(r,'Zakres efektu',scope,[['layer','Warstwa'],['row','Zaznaczony wiersz'],['segment','Zaznaczona sylaba']],v=>{scope=v;refresh();});
  const obj=scope==='layer'?l:scope==='row'?l.lines[selection?.i]:l.lines[selection?.i]?.segments[selection?.j];
  if(!obj){msg('Zaznacz sylabę lub wiersz tekstu.');return;}
