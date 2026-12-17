@@ -491,11 +491,15 @@ function text(layer,t){
    ctx.save();try{ctx.translate(x+a.x+e.x+width/2,a.y+e.y);ctx.rotate((a.rotation+e.rotation)*Math.PI/180);ctx.scale(a.scaleX*e.scale,a.scaleY*e.scale);ctx.translate(-width/2,0);ctx.globalAlpha*=Math.max(0,Math.min(1,a.opacity*(e.opacity??1)));
    if(ctx.globalAlpha>0&&p.text.trim())visible=true;
    if(l.frame==='shadow'||l.frame==='glow'){ctx.shadowColor=l.outline||'#000';ctx.shadowBlur=l.frame==='glow'?Math.max(4,size*.2):Math.max(2,size*.06);ctx.shadowOffsetX=l.frame==='shadow'?size*.06:0;ctx.shadowOffsetY=ctx.shadowOffsetX;}
+   // KFN active-colour changes belong to syllables starting after the cue.
+   // Sampling the current layer colour would retroactively recolour the rest
+   // of an already highlighted line.
+   const syllableHighlight=p.highlight||TextEffects.style(layer,p.start).highlight;
    const paintSyllable=()=>{
    const direct=layout==='diagonal'&&ratio===1;
    ctx.strokeStyle=(direct?l.activeOutline:l.outline)||l.outline||'#000';if(ctx.lineWidth>0&&l.frame!=='none'&&l.frame!=='shadow'&&l.frame!=='glow')ctx.strokeText(p.text,0,0);
-   ctx.fillStyle=direct?(p.highlight||l.highlight||'#ffe25a'):(p.fill||l.fill||'#fff');ctx.fillText(p.text,0,0);
-   if(ratio>0&&!direct){ctx.save();try{ctx.beginPath();ctx.rect(-ctx.lineWidth,-size*1.5,width*ratio+ctx.lineWidth+(ratio===1?ctx.lineWidth:0),size*3);ctx.clip();if(l.activeOutline&&ctx.lineWidth>0&&l.frame!=='none'&&l.frame!=='shadow'&&l.frame!=='glow'){ctx.strokeStyle=l.activeOutline;ctx.strokeText(p.text,0,0)}ctx.fillStyle=p.highlight||l.highlight||'#ffe25a';ctx.fillText(p.text,0,0);}finally{ctx.restore()}}
+   ctx.fillStyle=direct?(syllableHighlight||'#ffe25a'):(p.fill||l.fill||'#fff');ctx.fillText(p.text,0,0);
+   if(ratio>0&&!direct){ctx.save();try{ctx.beginPath();ctx.rect(-ctx.lineWidth,-size*1.5,width*ratio+ctx.lineWidth+(ratio===1?ctx.lineWidth:0),size*3);ctx.clip();if(l.activeOutline&&ctx.lineWidth>0&&l.frame!=='none'&&l.frame!=='shadow'&&l.frame!=='glow'){ctx.strokeStyle=l.activeOutline;ctx.strokeText(p.text,0,0)}ctx.fillStyle=syllableHighlight||'#ffe25a';ctx.fillText(p.text,0,0);}finally{ctx.restore()}}
    };
    const particles=p.particles??r.particles??l.particles;
    if(particles?.length)TextParticles.draw(ctx,particles,p,t,width,size,paintSyllable);else paintSyllable();
