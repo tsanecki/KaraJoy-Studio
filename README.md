@@ -195,3 +195,9 @@ npm run test:compat
 Dodatkowy test Effect Designer: `python scripts/smoke-effects.py` (przeciąganie klatki, Undo, zmiana krzywej sprite, edycja przejścia obrazu, renderowanie i zapis modelu). Oba testy przeglądarkowe uruchomiono w Chromium z atrapą IPC i bez CSP, a nie w natywnym Electron.
 
 Opcjonalny test przeglądarkowy: `pip install playwright`, `playwright install chromium`, `python scripts/smoke-browser.py` (lub ustaw `CHROMIUM_PATH` na lokalny Chromium).
+
+### Text particles (KJ 1.6)
+
+Both KaraJoy and Studio support `drip`, `explode`, `sparks` (streaks), `glitter` (twinkling stars), `bubbles` (rising outlined bubbles), and `confetti` (rotating colored strips). Studio exposes these in Effects → Text, for a layer, row, or syllable. The nearest declaration replaces inherited effects; an empty array disables them. Up to six distinct types can be combined.
+
+Common parameters: `trigger` (`start`/`end` of syllable), `duration` (100–5000 ms), `count` (1–96), `gravity` (−1200…1200), `speed` (0–800), `size` (1–16), `seed` (integer 0…4294967295), optional `color` (#RRGGBB or #RRGGBBAA), and `colorVariation` (0–100% hue rotation on the HSV wheel). Drip requires a color. Negative gravity lifts particles; bubbles rise by default. White/gray stays achromatic under hue rotation. Effects use absolute song time and seeded randomness, so seeking produces the same result in the player and Studio. Requires manifest feature `text-particles-v1`.

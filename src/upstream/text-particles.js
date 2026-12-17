@@ -3,10 +3,10 @@
 'use strict';
 const limits={duration:[100,5000],count:[1,96],gravity:[-1200,1200],colorVariation:[0,100],speed:[0,800],size:[1,16],seed:[0,4294967295]};
 function validateEffects(effects){
- if(!Array.isArray(effects)||effects.length>2)throw Error('Invalid text particles');
+ if(!Array.isArray(effects)||effects.length>6)throw Error('Invalid text particles');
  const types=new Set();
  for(const e of effects){
-  if(!e||!['drip','explode'].includes(e.type)||types.has(e.type))throw Error('Invalid particle type');types.add(e.type);
+  if(!e||!['drip','explode','sparks','glitter','bubbles','confetti'].includes(e.type)||types.has(e.type))throw Error('Invalid particle type');types.add(e.type);
   if(Object.keys(e).some(k=>!['type','trigger','color',...Object.keys(limits)].includes(k)))throw Error('Unknown particle parameter');
   if(e.trigger!==undefined&&!['start','end'].includes(e.trigger))throw Error('Invalid particle trigger');
   if(e.type==='drip'&&e.color===undefined||e.color!==undefined&&!/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(e.color))throw Error('Invalid particle color');
@@ -36,10 +36,16 @@ function state(e,p,t,width,height){
  const q=timing(e,p,t);if(!q.active)return [];
  const seed=((e.seed??42)^Math.round(p.start))>>>0,count=e.count??(e.type==='drip'?24:48),out=[];
  for(let i=0;i<count;i++){
-  const r=n=>random(seed,i*8+n),birth=e.type==='drip'?r(0)*q.duration*.55:0,age=(q.age-birth)/1000;
+  const r=n=>random(seed,i*8+n),birth=e.type!=='explode'?r(0)*q.duration*.55:0,age=(q.age-birth)/1000;
   if(age<0)continue;
   const life=(q.duration-birth)/1000,u=age/life,angle=r(1)*Math.PI*2,speed=(e.speed??180)*(.4+r(2));
   out.push({i,x:e.type==='drip'?r(3)*width:Math.cos(angle)*speed*age,y:(e.type==='drip'?height*.32:0)+(e.type==='drip'?30:Math.sin(angle)*speed)*age+.5*(e.gravity??320)*age*age,rotation:(r(4)-.5)*8*age,alpha:Math.max(0,1-u*u),size:(e.size??4)*(.5+r(5))});
+ }
+ if(e.type!=='drip'&&e.type!=='explode')for(const a of out){
+  const r=n=>random(seed,a.i*8+n),age=(q.age-r(0)*q.duration*.55)/1000;
+  a.x+=width/2;
+  if(e.type==='bubbles'){a.x=r(3)*width+Math.sin(age*3+r(4)*6)*12;a.y=-height*.3-(e.speed??45)*age+.5*(e.gravity??-30)*age*age;}
+  if(e.type==='glitter'){a.x=r(3)*width+Math.sin(age*2+r(4)*6)*8;a.y=-r(2)*height+(e.gravity??15)*age*age*.5;a.alpha*=.25+.75*Math.sin(age*12+r(4)*6)**2;}
  }
  return out;
 }
@@ -55,6 +61,17 @@ function draw(ctx,es,p,t,width,height,paint){
    const cell=Math.floor(a.i/2),x=left+(cell%cols)*cw,y=top+Math.floor(cell/cols)*ch,cx=x+cw/2,cy=y+ch/2;
    ctx.save();try{ctx.translate(cx+a.x,cy+a.y);ctx.rotate(a.rotation);ctx.translate(-cx,-cy);ctx.globalAlpha*=a.alpha;ctx.beginPath();ctx.moveTo(x,y);if(a.i%2){ctx.lineTo(x,y+ch);ctx.lineTo(x+cw,y+ch);}else{ctx.lineTo(x+cw,y);ctx.lineTo(x+cw,y+ch);}ctx.closePath();ctx.clip();paint();}finally{ctx.restore()}
   }
+ }
+ for(const e of es.filter(e=>['sparks','glitter','bubbles','confetti'].includes(e.type)))for(const a of state(e,p,t,width,height)){
+  ctx.save();try{
+   ctx.translate(a.x,a.y);ctx.rotate(a.rotation);ctx.globalAlpha*=a.alpha;ctx.shadowBlur=0;ctx.shadowOffsetX=ctx.shadowOffsetY=0;
+   const color=varyColor(e.color??(e.type==='bubbles'?'#80dfff':'#ffce40'),e.colorVariation??(e.type==='confetti'?100:0),((e.seed??42)^Math.round(p.start))>>>0,a.i);
+   ctx.fillStyle=ctx.strokeStyle=color;ctx.lineWidth=1.5;
+   if(e.type==='confetti'){ctx.scale(Math.cos(a.rotation*2),1);ctx.fillRect(-a.size,-a.size/2,a.size*2,a.size);}
+   else if(e.type==='bubbles'){ctx.beginPath();ctx.ellipse(0,0,a.size,a.size,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha*=.5;ctx.beginPath();ctx.ellipse(-a.size*.3,-a.size*.3,a.size*.2,a.size*.2,0,0,Math.PI*2);ctx.fill();}
+   else if(e.type==='sparks'){ctx.beginPath();ctx.moveTo(-a.size*2,0);ctx.lineTo(a.size*2,0);ctx.stroke();}
+   else{ctx.beginPath();for(let j=0;j<8;j++){const angle=j*Math.PI/4,r=j%2?a.size*.25:a.size;const x=Math.cos(angle)*r,y=Math.sin(angle)*r;j?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.closePath();ctx.fill();}
+  }finally{ctx.restore()}
  }
  for(const e of es.filter(e=>e.type==='drip'))for(const a of state(e,p,t,width,height)){
   ctx.save();try{ctx.globalAlpha*=a.alpha;ctx.shadowBlur=0;ctx.shadowOffsetX=ctx.shadowOffsetY=0;ctx.fillStyle=varyColor(e.color,e.colorVariation??0,((e.seed??42)^Math.round(p.start))>>>0,a.i);ctx.beginPath();ctx.ellipse(a.x,a.y,a.size*.65,a.size*(1.2+Math.min(1,(t-p[e.trigger||'end'])/1000)),0,0,Math.PI*2);ctx.fill();}finally{ctx.restore()}
