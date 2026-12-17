@@ -1,203 +1,245 @@
-# KaraJoy Studio 0.4.2 — AI Progress
+# KaraJoy Studio
 
-**Nowość:** panel postępu pokazuje ukończone/wybrane etapy, czas od startu, stan każdego zadania i przybliżony procent przetworzonego audio w Demucs, Whisper oraz fazie emisji MMS. Podczas ładowania modeli, dopasowania CTC i analizy BPM wskaźnik jest nieokreślony. Pasek ogólny liczy etapy, nie szacuje czasu do końca. Po błędzie lub anulowaniu panel pozostaje widoczny; nie jest to cache ani mechanizm wznawiania.
+KaraJoy Studio is a local desktop editor for KaraJoy `.kj` karaoke projects. It combines a scene editor, lyric timing tools, media layers, a preview renderer, audio monitoring, optional AI assistance, and an Effect Designer. It uses the KaraJoy player data model; the player itself is not modified.
 
-Dla faster-whisper 1.2.1 dodano ograniczenie `av>=11,<19` również w konfiguracji instalatora Windows. W istniejącym środowisku wykonaj `python -m pip install "av>=11,<19"`.
+> **Version status:** this is a development release. Always keep a backup of an original project before importing or editing it.
 
-Testy: `npm test`, `python scripts/test-ai-progress.py` (bez modeli), `python scripts/smoke-ai.py` (Chromium, symulowane IPC).
+## Contents
 
-## Windows AI installer (od 0.4.1)
+- [Install and start](#install-and-start)
+- [The editor at a glance](#the-editor-at-a-glance)
+- [Create or open a project](#create-or-open-a-project)
+- [Assets and layers](#assets-and-layers)
+- [Lyrics: paste, import, and synchronize](#lyrics-paste-import-and-synchronize)
+- [Text layout and ordinary text layers](#text-layout-and-ordinary-text-layers)
+- [Audio and the mixer](#audio-and-the-mixer)
+- [Effect Designer](#effect-designer)
+- [Text particle effects](#text-particle-effects)
+- [AI Assistant](#ai-assistant)
+- [Saving, validation, undo, and recovery](#saving-validation-undo-and-recovery)
+- [KaraFun Studio quick orientation](#karafun-studio-quick-orientation)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Limitations and technical notes](#limitations-and-technical-notes)
+- [Development](#development)
 
-**Nowość:** [cross-build instalatora Windows z Linuksa](README-WINDOWS.md). Uruchom `./build-windows.sh`; biblioteki AI instalują się automatycznie na Windowsie.
+## Install and start
 
-# KaraJoy Studio 0.4.0 — AI Assistant (preview)
-
-Desktopowy edytor piosenek `.kj` dla KaraJoy. Działa lokalnie, bez konta i wysyłania nagrań do usług AI. Opcjonalne pobranie wag modeli wymaga internetu. Electron + JavaScript + HTML Canvas; bez frameworka UI. Jest to wersja rozwojowa, nie stabilne wydanie produkcyjne.
-
-## Uruchomienie (Windows, Linux, macOS)
-
-Wymagany Node.js 22+ i npm. Instalacja zależności wymaga internetu. W katalogu projektu:
+Requires Node.js 22+ and npm. From the project directory:
 
 ```sh
 npm install
 npm start
 ```
 
-Kod renderera, walidatora oraz importera KFN z przypiętej rewizji KaraJoy jest już dołączony w `src/upstream/`. Nie trzeba pobierać go ponownie. Do konwersji niektórych filmów osadzonych w KFN potrzebny jest lokalny FFmpeg z libvpx, dostępny w PATH albo wskazany przez `KARAJOY_FFMPEG` (oraz opcjonalnie FFprobe, `KARAJOY_FFPROBE`). Import może być stratny wizualnie, tak jak w oryginalnym KaraJoy.
+Build an installer with `npm run build:win`, `npm run build:linux`, or `npm run build:mac`. Build output is placed in `dist/`. See [README-WINDOWS.md](README-WINDOWS.md) for the Windows AI installer.
 
-Budowanie instalatorów (najlepiej na docelowym systemie):
+The normal editor does not require Python. FFmpeg with libvpx is needed for some embedded KFN videos; put it on `PATH`, or set `KARAJOY_FFMPEG` and optionally `KARAJOY_FFPROBE`.
 
-```sh
-npm run build:win
-npm run build:linux
-npm run build:mac
-```
+## The editor at a glance
 
-Wyniki w `dist/`. Nie dołączono `node_modules`, gotowych instalatorów ani pliku blokady npm. Native Electron i budowanie instalatorów nie zostały uruchomione w środowisku przygotowania.
-
-## Nowość w 0.4.0 — AI Assistant
-
-Zwykły edytor działa bez Pythona. Funkcje AI są opcjonalne i uruchamiane w osobnym procesie. **Nie ma klucza API ani wysyłania audio do chmury.** Wagi modeli nie są zawarte w ZIP. Przełącznik pobierania modeli jest domyślnie wyłączony; przy pierwszym użyciu zezwól na pobranie lub przygotuj cache wcześniej. Po pobraniu można wyłączyć internet. Worker ustawia tryb offline HF i blokuje internetowe połączenia socket w Pythonie, ale nie jest to piaskownica systemowa dla zewnętrznych bibliotek. Jeżeli wymagana jest absolutna izolacja, odłącz sieć lub użyj zapory.
-
-### Instalacja AI (zalecane Python 3.11, FFmpeg w PATH)
-
-Demucs i MMS zależą od API TorchAudio dostępnego w 2.5/2.6; poniżej wariant CPU z przypiętymi zgodnymi wersjami. Nie aktualizuj osobno torch i torchaudio. Dla CUDA zainstaluj odpowiadające sobie koła z oficjalnej instrukcji PyTorch i sterownik NVIDIA; faster-whisper potrzebuje również właściwych bibliotek CUDA/cuDNN dla CTranslate2. GPU nie jest wymagane.
-
-Windows (PowerShell, z katalogu projektu):
-
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install -r src/ai/requirements.txt
-$env:KARAJOY_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
-npm start
-```
-
-Linux / macOS (na macOS użyj domyślnego indeksu PyPI zamiast indeksu CPU):
-
-```sh
-python3.11 -m venv .venv
-.venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
-.venv/bin/python -m pip install -r src/ai/requirements.txt
-export KARAJOY_PYTHON="$PWD/.venv/bin/python"
-npm start
-```
-
-Wybór `KARAJOY_PYTHON` jest ścieżką do interpretera, nie poleceniem shell. Ustaw ją przy uruchamianiu aplikacji. Jeśli zmienna nie jest ustawiona, używany jest `python` (Windows) lub `python3`. Standardowe wydania Linux/macOS i wariant Windows editor-only nie instalują Pythona, FFmpeg ani modeli. Nowy wariant Windows AI automatyzuje tę konfigurację — patrz README-WINDOWS.md. W razie problemu z instalacją Demucs/Whisper można zainstalować tylko `librosa` i `soundfile` i używać samej analizy rytmu. Modele mogą wymagać kilku GB miejsca, pobieranie jest opcjonalne, a analiza na CPU może trwać znacznie dłużej niż długość utworu. Sprawdź licencje modeli, szczególnie MMS, przed użyciem komercyjnym lub dystrybucją wag.
-
-### Kreator piosenki
-
-1. Wybierz **Nowy → + Audio** i wskaż MP3/WAV lub otwórz istniejący KJ.
-2. Kliknij **AI Assistant**, wybierz ścieżkę, język (Auto / PL / EN), model Whisper i CPU/CUDA.
-3. Zaznacz wybrane zadania: Demucs (htdemucs, dwa MP3 192 kb/s), faster-whisper (rozpoznawanie słów i granic czasowych), librosa (BPM i uderzenia). Domyślnie wszystkie trzy są włączone. Pierwsze uruchomienie może wymagać zgody na pobranie wag.
-4. Opcjonalnie wklej poprawny tekst. Domyślne dopasowanie wykorzystuje monotoniczne kotwice słów ASR (LCS); niedopasowane słowa interpolowane. Aby wykonać akustyczne forced alignment zamiast samych kotwic, wybierz jawnie PL lub EN, zaznacz **MMS** i wpisz tekst bez cyfr (liczby słownie). Whisper można wtedy wyłączyć. MMS wykorzystuje TorchAudio MMS_FA, emisje Wav2Vec2 w oknach 20 s oraz CTC dla całego tekstu, z limitem 20 min nagrania i 12 tys. znaków znormalizowanych. Granice okien mogą pogarszać dokładność. Polski tekst jest romanizowany uproszczonym usuwaniem znaków diakrytycznych. MMS wymaga osobnego modelu i dokładnego tekstu zgodnego z nagraniem. Ten tryb jest eksperymentalny i nie został przetestowany z pobranymi wagami.
-5. Uruchom analizę. Pasek jest nieokreślony (brak wiarygodnego procentu dla wszystkich etapów); komunikaty pokazują aktualny etap. Anuluj zatrzymuje proces roboczy. Wyniki są przetrzymywane tymczasowo, bez modyfikowania projektu.
-6. Sprawdź podgląd tekstu, liczbę wierszy, zgodność kotwic, BPM i przerwy. Zmień tryb PL/EN/słowa i kliknij Przelicz dopasowanie. Zmiana tekstu po MMS wymaga ponownego MMS, chyba że jest dostępny wynik Whisper do dopasowania kotwic.
-7. Zastosuj wybrane wyniki. Ścieżki wokalu i podkładu są dodawane jako nowe zasoby; opcjonalnie podkład staje się pierwszą (domyślną) ścieżką odtwarzacza. Oryginał zostaje. Tekst trafia do nowej warstwy, nie nadpisuje starej; usuń lub przenieś starą warstwę, jeśli nie jest potrzebna. Przesłuchaj i skoryguj czasy na timeline. Zapisz `.kj`.
-
-**KJ bez zmian:** wyniki tekstowe to standardowe `lyrics.lines[].segments[]` w milisekundach, ścieżki to zwykłe audio w manifeście. Opcjonalne `manifest.extensions.studioAI` przechowuje metodę, język, BPM, znaczniki uderzeń i potencjalne przerwy (≥5 s bez rozpoznanego tekstu, nie dowód braku śpiewu). Znaczniki pojawiają się w linijce osi czasu przy właściwej ścieżce. Odtwarzacz nie wymaga AI ani Pythona. Zastosowanie podlega Undo/Redo i autosave. Uwaga na limit KJ 256 MiB.
-
-**Dokładność:** Whisper jest modelem mowy, a śpiew, wielogłos, pogłos i głośna muzyka obniżają jakość. Czasy słów są przybliżone; sylaby mają interpolowane czasy w obrębie słowa. MMS to rzeczywiste wymuszone dopasowanie akustyczne słów, ale nie gwarantuje wyrównania fonemów ani dokładnej synchronizacji śpiewu. Separator `|` w tekście referencyjnym pozwala ręcznie wskazać podział (nie czas). Rytm jest szacunkiem, może być pół- lub dwukrotny względem odczuwanego tempa. Przerwy wynikają z luk tekstowych, a nie osobnego klasyfikatora instrumentalnego.
-
-### Testy AI i źródła
-
-- `npm test`: 34 zaliczone, 1 pominięty (brak przykładów z odtwarzacza). Testy AI sprawdzają dopasowanie kotwic, zachowanie pisowni i sylabizację, wczytanie wyniku MMS, protokół procesu, anulowanie, walidację i zapis KJ przez oryginalny kodek.
-- `python scripts/smoke-ai.py`: test Chromium z symulowanym wynikiem ASR/IPC, zastosowanie tekstu, rytmu, zapis i cofanie. `studio-ai-preview.png` pokazuje ten test, nie prawdziwe rozpoznanie muzyki.
-- Rzeczywista analiza rytmu librosa na syntetycznym 16-sekundowym sygnale 120 BPM: 117,5 BPM, 29 znaczników. Nie pobierano wag Demucs, Whisper ani MMS i nie wykonano ich pełnej inferencji. Natywny Electron i instalatory również nie zostały uruchomione. Funkcje AI oparte na modelach wymagają testów na realnych utworach i docelowym środowisku.
-- Dokumentacja integracji: https://github.com/facebookresearch/demucs ; https://github.com/SYSTRAN/faster-whisper ; https://docs.pytorch.org/audio/2.5.0/tutorials/forced_alignment_for_multilingual_data_tutorial.html ; https://librosa.org/doc/latest/generated/librosa.beat.beat_track.html .
-
-## Szybki start
-
-1. Otwórz `examples/demo.kj` (syntetyczny sygnał audio i przykładowy tekst) lub własny KJ. Możesz również wybrać Nowy i dodać audio.
-2. Zmień tytuł, wykonawcę i ustawienia sceny. Wybierz lub dodaj warstwę `lyrics`.
-3. Wklej tekst: wiersze to linie, separator `|` pozwala ręcznie podzielić na sylaby. Bez separatora program stosuje heurystykę sylabizacji polskiej (PL), angielskiej (EN) lub podział na słowa, zachowując znaki i spacje. Czasy są wstępne, a nie automatycznie dopasowane do nagrania.
-4. Zaznacz pierwszy segment, wybierz Zacznij synchronizację, uruchom audio i naciskaj spację na początku kolejnych segmentów. Każdy nowy znacznik zamyka poprzedni segment. Zakończ segment (Enter) pozwala zostawić przerwę. Backspace cofa znacznik. Korekta ms odejmuje ustalone opóźnienie reakcji od aktualnego czasu.
-5. Na osi czasu przeciągaj segmenty, chwytaj ich krawędzie, zaznaczaj z Ctrl/Cmd, ustawiaj siatkę czasu. Ctrl/Cmd + kółko zmienia zoom; Shift + klik ustawia zakres pętli. Czasy można również zmienić w tabeli. Przyciski Podziel, Połącz i Przesuń ms służą do korekt segmentów i całej warstwy.
-6. Dodaj obrazy, wideo, tła i napisy. Ustaw kolejność i właściwości warstw. Przeciągaj wybraną warstwę na scenie podczas pauzy. Pozycje są w pikselach logicznych sceny. Warstwy o animowanej pozycji edytuj za pomocą klatek kluczowych w panelu Efekty.
-7. W mikserze włącz ścieżki audio i ustaw ich poziomy odsłuchu. Wybór ścieżki w transporcie ustala zegar odtwarzania; poziomy i wyciszenie nie są eksportowanym miksem. Wybierz gotowy styl tekstu lub zapisz własny w lokalnej bibliotece.
-8. Użyj Sprawdź KJ, zapisz jako `.kj`, następnie otwórz plik w odtwarzaczu KaraJoy. Zalecane jest używanie kopii oryginału podczas testów.
-
-## Nowości w 0.3 — Effect Designer
-
-Wybierz warstwę, kliknij **Efekty** w górnym pasku. Panel zastępuje edytor tekstu; przycisk **Tekst ↩** wraca do synchronizacji. Odtwarzanie i przewijanie nadal działają. Nowe efekty zapisują się w istniejącym formacie KJ (nie zmieniono specyfikacji).
-
-| Zakładka | Funkcje |
+| Area | Purpose |
 |---|---|
-| Klatki kluczowe | Warstwa lub zaznaczony segment, X/Y, skala X/Y, obrót, krycie. Dodawanie, aktualizacja, usuwanie, zmiana czasu i wartości przez przeciąganie punktu. Interpolacje linear, step, ease-in, ease-out, ease-in-out. Czas kursora wstawia bieżący czas i wartość. |
-| Efekty tekstu | Wipe/block, ramka, głębia i proporcje. Trajektoria wiersza lub efekt aktywnej sylaby. Presety neutral/bounce/slide/spin/zoom, edycja punktów X/Y/Z/obrót, fazy, kotwicy, czasu i trybu powtórzeń. Zdarzenia kolorów, podświetlenia i przesunięć. |
-| Sprite | Utworzenie sprite z zaimportowanego obrazu, przedział aktywności, zanikanie, klucz koloru, pętla ruchu i krzywe wejścia/ruchu/wyjścia. Presety pop/slide/spin/float/neutral. |
-| Przejścia | Dla obrazu, wideo i tła. Tint, tryb mieszania, przesunięcia, kolor tła, zmiana obrazu: cut/crossfade/left/right/up/down. Dodawanie, edycja, usuwanie zdarzeń i przejście do ich czasu. |
+| **Project** (left) | Project metadata, imports, assets, mixer, and layer order. |
+| **Scene preview** (centre) | Live KaraJoy-style preview. Pause before dragging a selected layer. |
+| **Transport** | Play/pause, step, seek, playback rate, and the transport audio track. |
+| **Timeline** | Audio waveform, lyric segments, zoom, snap grid, and loop range. |
+| **Lyrics / Effect Designer** | Edit timing and text, or switch to animation and effect controls. |
+| **Scene and layer properties** (right) | Canvas size, background, position, scale, rotation, opacity, text style, and layer-specific fields. |
 
-Punkty klatek kluczowych używają czasu bezwzględnego w ms, punkty trajektorii i sprite'ów fazy 0–1. Edytuj jedną składową krzywej naraz. Pierwsza i ostatnia faza są stałe. Interpolacja klatek i zdarzeń jest zgodna z natywnymi funkcjami KaraJoy; krzywe próbkowane mają odcinki liniowe. Wyjście sprite'a jest odtwarzane w odwrotnej fazie. Trajektoria wiersza jest rozciągnięta na czas widoczności tekstu; parametr duration/repeat jest istotny przede wszystkim dla efektu aktywnej sylaby (semantyka odtwarzacza).
+Layers are drawn from front to back in the left panel. Move the selected layer with **Up** and **Down**. The selected layer can also be dragged on the preview while playback is paused; coordinates are logical scene pixels.
 
-Edycja integruje się z Undo/Redo, automatycznym zapisem i walidatorem. Wersja KJ i deklaracje requiredFeatures są podnoszone w razie potrzeby (1.2 tekst, 1.3 sprite, 1.4 przejścia); istniejące KJ 1.5 nadal działają. Zaawansowane efekty są zachowywane, lecz nie wszystkie mają własne kontrolki, np. MilkDrop i zdarzenia zmiany całych krzywych tekstowych. Zmienianie parametrów bazowych może nie dać widocznego efektu, jeśli nadpisuje je animacja.
+## Create or open a project
 
-**Demonstracja:** otwórz `examples/effect-demo.kj`, odtwórz 10-sekundową piosenkę, wybierz warstwy `lyrics`, `spark`, `backdrop` i `panel`. Projekt zawiera generowane lokalnie obrazy i audio; można go odtworzyć poleceniem `node examples/generate-effects.cjs`.
+1. Choose **New** and add an audio file, or open an existing `.kj` project.
+2. Set the title, artist, scene width, height, and background colour.
+3. Add a **Lyrics** layer, a background, media, or an ordinary text layer.
+4. Synchronize lyrics and arrange the layers.
+5. Use **Validate KJ**, then **Save** or **Save As**. Open the saved file in the KaraJoy player for a final check.
 
-## Funkcje odziedziczone z 0.2
+KaraJoy Studio can import KFN packages (including KFNB/ZIP variants supported by the bundled KaraJoy importer), LRC, and SRT. KFN import may be visually lossy in the same situations as KaraJoy's converter. LRC/SRT timestamps describe lines; syllable or word timestamps are estimated inside each line.
 
-- Kod rysujący scenę wyodrębniony z renderera KaraJoy, z jego modułami animacji, paginacji, sprite, mediaEffects, CD+G i eksperymentalnego MilkDrop. Adapter Studio zapewnia podgląd także na pauzie. Brak podmiany silnika w oryginalnym odtwarzaczu.
-- Wielościeżkowa oś czasu z przebiegami audio, zoomem, siatką, zaznaczeniem i przesuwaniem/skalowaniem segmentów, pętlą odsłuchu.
-- Heurystyczna sylabizacja PL/EN, synchronizacja spacją, korekta opóźnienia, cofanie znaczników, ręczny podział/łączenie i globalne przesuwanie czasów.
-- Przesuwanie zaznaczonej warstwy bezpośrednio na scenie; skala i obrót w inspektorze.
-- Mikser odsłuchu ścieżek z Web Audio API, głośność i włączanie/wyciszanie ścieżek.
-- Import KFN (KFNB/ZIP, z ograniczeniami konwertera KaraJoy), LRC i SRT (czasy sylab interpolowane w obrębie wiersza). LRC/SRT w UTF-8.
-- Wbudowane i własne presety stylów warstw tekstowych. Nie są to kompletne szablony projektów.
-- Automatyczna kopia robocza co 15 sekund, jeśli projekt zmieniono i nie trwa synchronizacja, przeciąganie ani inna operacja. Odzyskiwanie przy starcie i przyciskiem Odzyskaj; jeden lokalny slot odzyskiwania. Oryginalny plik nie jest nadpisywany przez autosave.
-- Walidacja lokalna i walidacja oryginalnym kodekiem KaraJoy przed zapisem. Zachowanie nieedytowanych danych, zasobów i wpisów `source/`, z wyjątkiem celowych zmian użytkownika; nie gwarantuje identyczności bajtowej ZIP.
+## Assets and layers
 
-## Skróty klawiaturowe
+### Import assets
 
-| Skrót | Operacja |
+Use the buttons in **Assets**:
+
+- **+ Audio** — imports an audio file, adds it to the manifest and to the mixer, and makes the first imported track the default transport track.
+- **+ Image** — imports an image and creates an image layer sized to the scene.
+- **+ Video** — imports a video and creates a video layer sized to the scene. The preview uses the video as a muted visual source; audio should be imported as an audio track when it must be mixed.
+
+The asset remains in the project archive and can be referenced by layers. Importing an asset does not automatically remove or replace existing assets.
+
+### Add and configure layers
+
+Available layer types include:
+
+- **Lyrics** — timed lines and segments, karaoke highlighting, text effects, and particles.
+- **Text** — a static text string with font size, colour, position, scale, rotation, and opacity.
+- **Solid** — a coloured background or panel.
+- **Image** and **Video** — media layers referencing imported assets.
+- **Sprite** — an image with its own active interval, fades, motion curves, and optional colour key.
+- **Visualization** — a Butterchurn/MilkDrop preset, including imported `.milk` presets.
+- **CDG** — preserved/imported graphics content where supported by the project.
+
+Select a layer to edit its properties. Most layers can have optional **Start** and **End** times. For images, video, solids, sprites, and visualizations you can set width and height. For text you can set font size; lyrics additionally expose font weight/style, highlight, outline, look-ahead, hold time, and alignment.
+
+### Importing an asset into a file: practical recipe
+
+1. Click **+ Image**, **+ Video**, or **+ Audio** and choose the file.
+2. Confirm that the new item appears under **Assets**.
+3. For image/video, select the automatically created layer and adjust its position, size, timing, opacity, or order.
+4. For audio, select the track in the transport and adjust its monitoring level in **Mixer**.
+5. Save the project. The binary asset is stored inside the `.kj` archive; an external source file is not required for playback.
+
+## Lyrics: paste, import, and synchronize
+
+### Paste lyrics
+
+Select a lyrics layer and click **Paste lyrics**. Each non-empty input line becomes a lyric line. Use `|` to specify segment boundaries manually. Without separators, choose one of:
+
+- **Syllables (PL)** — Polish heuristic syllabification.
+- **Syllables (EN)** — English heuristic syllabification.
+- **Words** — one segment per word-like unit.
+
+The generated timings are placeholders. The choice is remembered locally and is shared by the paste and subtitle import dialogs. Neither syllabifier is a pronunciation dictionary; irregular pronunciation and sung extensions may require manual correction.
+
+### Import LRC or SRT
+
+Click **LRC / SRT**, choose the file, and select the split mode. A new lyrics layer is created. Existing lyrics are preserved. Imported timestamps are used as line timing; segment timing is interpolated within each line.
+
+### Manual synchronization
+
+1. Select the first segment, or select where synchronization should begin.
+2. Click **Start synchronization**.
+3. Start playback and press **Space** at the start of each next segment. Each tap closes the previous segment and opens the next one.
+4. Use **End segment** to leave a deliberate gap. Use **Backspace** to undo the most recent tap.
+5. Set **Latency correction (ms)** if your keyboard/audio monitoring introduces a consistent reaction delay. The correction is subtracted from the tap time.
+6. Click **Finish synchronization** or press **Escape**.
+
+While synchronizing, normal editing and undo are intentionally locked. The whole synchronization pass becomes one undoable change when it ends.
+
+### Correct timing afterwards
+
+Edit **Start (ms)** and **End (ms)** in the table, or drag a segment and its edges on the timeline. Use the snap grid for consistent timing. **Split** divides a segment proportionally; **Merge** joins it with the following segment. **Shift ms** moves the entire lyric layer, including animation keyframes. Use Ctrl/Cmd-click for multi-selection where supported.
+
+The timeline also supports zoom, **Fit all**, loop-in/loop-out, and Shift-click to set a loop range. Ctrl/Cmd + mouse wheel changes zoom.
+
+## Text layout and ordinary text layers
+
+Use the right-hand **Text styles** selector to apply a built-in style, or save the current style to the local style library with **Save custom**. A style changes presentation properties; it is not a complete project template.
+
+For a lyrics layer, the renderer displays the current line and highlights its timed segments. `lookAhead` controls how early a line becomes visible; `hold` controls how long it remains visible after its last segment. Alignment, fill, highlight, outline, font weight, font style, and outline width are independent of timing.
+
+For a **Text** layer, edit the string directly in the layer inspector. Use **Start** and **End** when the text should only appear during part of the song.
+
+## Audio and the mixer
+
+Imported audio tracks appear in **Mixer**. The transport track determines the editor clock and waveform. Mixer volume and mute are for local monitoring; they do not export a newly mixed audio file and do not replace the source audio in the project. If several tracks are present, verify which one is selected as the transport track before synchronizing.
+
+## Effect Designer
+
+Select a layer and click **Effects**. The lyric table is replaced by the Effect Designer; click **Text ↩** to return. Playback, seeking, and the scene preview remain available.
+
+### Keyframes
+
+Keyframes can target the whole layer or the selected lyric segment. Animate X/Y position, X/Y scale, rotation, and opacity. Add or overwrite a keyframe at the current cursor time, or edit points in the graph. Supported interpolation is **linear**, **step**, **ease-in**, **ease-out**, and **ease-in-out**. Keyframe time is absolute song time in milliseconds. Existing animation can override the corresponding base value in the inspector.
+
+### Text effects
+
+On a lyrics layer, **Text effects** provide highlight mode (`wipe` or `block`), frame (`outline`, `none`, `shadow`, or `glow`), aspect ratio, depth, a row trajectory or active-syllable effect curve, presets such as neutral/bounce/slide/spin/zoom, editable X/Y/Z/rotation points, phase, duration, anchor, repeat mode, and timed colour/highlight/offset events.
+
+Trajectory phases are normalized from 0 to 1. A row trajectory is stretched across the row's visible time. Duration and repeat are most significant for an active-syllable effect. On imported diagonal KFN layouts, the dedicated X/Y motion profile follows KaraJoy's diagonal movement; you can switch back to a normal curve in the designer.
+
+### Sprite effects
+
+In **Effects → Sprite**, select an imported image or create a new sprite layer. Set its start/end time, fade-in, fade-out, colour key, and whether motion loops or continues during transitions. Edit separate normalized curves for **Entry**, **Motion**, and **Exit**. The exit curve is played in reverse. Presets include pop, slide, spin, float, and neutral.
+
+### Media transitions
+
+For image, video, and solid layers, enable **Media effects**. Set tint and blend mode (`source-over` or `lighter`). Add timed events for colour, offsets, fill, blend, or (for images) image changes. Image changes support `cut`, `crossfade`, `left`, `right`, `up`, and `down` transitions.
+
+## Text particle effects
+
+Particle effects are configured in **Effects → Text** for a lyrics layer. They can be attached at three scopes: **Layer** (default for the whole layer), **Row** (one lyric line), or **Syllable** (one segment). The nearest declaration wins. **Inherit** removes the declaration at the current scope; **Disable in this scope** writes an empty list and suppresses inherited particles.
+
+Available types are `drip` (falling drops), `explode` (burst), `sparks` (streaks), `glitter` (twinkling stars), `bubbles` (rising outlined bubbles), and `confetti` (rotating coloured strips). All six may be combined.
+
+For each type choose the trigger (syllable **start** or **end**), duration (100–5000 ms), count (1–96), gravity (−1200…1200), speed (0–800), size (1–16), integer seed (0…4294967295), optional colour (`#RRGGBB` or `#RRGGBBAA`), and hue variation (0–100% in HSV). Negative gravity makes particles rise; positive gravity makes them fall. The seed makes randomness deterministic, so seeking and previewing remain stable. White and grey remain effectively achromatic under hue variation. Particle settings require the KJ `text-particles-v1` feature.
+
+## AI Assistant
+
+AI is optional and local. No API key is used and audio is not sent to a cloud service. Model weights are not included in the source archive; downloading them requires permission and internet access. Open **AI Assistant**, choose an audio track, language, Whisper model, and CPU/CUDA device. Optional tasks are Demucs vocal/instrumental separation, Whisper transcription and word timings, rhythm/BPM/beat analysis, and experimental MMS forced alignment for explicit Polish or English reference text.
+
+Results remain temporary until **Apply to project**. You can choose whether to add separated tracks, make the instrumental the default track, add a new lyrics layer, and save rhythm analysis. AI-generated syllable timing is still estimated between word boundaries; review it on the timeline.
+
+## Saving, validation, undo, and recovery
+
+- **Save** writes the current `.kj`; **Save As** selects a new path.
+- **Validate KJ** runs local checks and bundled KaraJoy codec validation before saving.
+- Editor changes, effects, and AI application participate in Undo/Redo.
+- A recovery copy is created approximately every 15 seconds while the project is dirty and no gesture or synchronization is active. It does not overwrite the original.
+- **Recover** restores the single local recovery slot. Keep manual backups for important work.
+
+The archive limit is 256 MiB. Existing unedited data, assets, and `source/` entries are preserved where possible, but ZIP byte-for-byte identity is not guaranteed.
+
+## KaraFun Studio quick orientation
+
+KaraJoy Studio is easier to approach if you already know KaraFun Studio, but the concepts are intentionally different:
+
+| KaraFun Studio habit | KaraJoy Studio equivalent |
 |---|---|
-| Ctrl/Cmd+N / O | Nowy / Otwórz |
-| Ctrl/Cmd+S / Shift+S | Zapisz / Zapisz jako |
-| Ctrl/Cmd+Z / Shift+Z lub Y | Cofnij / Ponów |
-| Spacja | Odtwarzanie/pauza lub następny znacznik |
-| Backspace / Enter (synchronizacja) | Cofnij znacznik / zakończ segment |
-| Escape | Zakończ synchronizację lub usuń zaznaczenie wielokrotne |
-| Strzałka w lewo/prawo | Przewiń o 100 ms (Shift: 1000 ms) |
-| Home / End | Początek / koniec |
-| + / - | Zoom |
-| Delete | Usuń zaznaczony segment |
+| Song/project media and objects | **Assets** plus **Layers**. Import first, then configure the generated layer. |
+| Karaoke text editor | A **Lyrics** layer with rows and timed segments. |
+| Beat/word timing | Select a segment and tap **Space** in synchronization mode, then fine-tune milliseconds on the timeline. |
+| Visual object properties | The right-hand layer inspector; animation is in **Effects → Keyframes**. |
+| Object entrance/exit animation | Sprite curves, media transition events, or layer keyframes. |
+| Text animation presets | **Effects → Text**; row trajectories and active-syllable curves are separate. |
+| Particle decoration | **Effects → Text**, with layer → row → syllable inheritance. |
+| Preview/playback track | The transport track and local mixer. The mixer is monitoring, not a final audio mixer. |
 
-## Kod współdzielony z KaraJoy
+The fastest workflow is: import audio, create a lyrics layer, paste or import the text, synchronize with Space, add image/video/background layers, then use Effect Designer for animation. Start with built-in presets and inspect the generated curves before editing individual points.
 
-Rewizja renderowania tekstu: `a695f3ec390c881ec17d8895f68aa0fd17b84771` (https://github.com/tsanecki/KaraJoy). Renderowanie tła, multimediów, wizualizacji oraz wskaźniki tekstowe pozostają z poprzedniej rewizji `d0142bd2b04e5987c2524cca94fe3309fb386629`. Moduły upstream mają sumy Git blob zapisane w `scripts/player-sha.json`; `scripts/player-text-pins.json` zapisuje obie rewizje, sumy fragmentów i oryginalnego importera. Importer KFN wyłącza trzy zmiany dotyczące tła z nowszej rewizji. `src/upstream/render-functions.txt` zawiera funkcję rysowania tekstu z nowego odtwarzacza oraz pozostałe funkcje z poprzedniej rewizji; `scripts/renderer-adapter.txt` to adapter Studio. `src/upstream/browser.js` jest generowany z tych plików.
+## Keyboard shortcuts
 
-Aktualizacja obejmuje ukośne trajektorie KFN, stałą prędkość przesuwania, nowy czas efektu sylab, projekcję tekstu i styl czcionki (w tym kursywę z zakodowanych parametrów KFN). W Projektancie efektów można regulować wektor ruchu profilu ukośnego lub przywrócić zwykłą krzywą. Istniejące pliki KJ nie są automatycznie migrowane: aby uzyskać nowe parametry importu dla dawniej skonwertowanych KJ, ponownie zaimportuj źródłowy KFN. Zachowaj kopię wcześniejszej edycji. Renderowanie pozostaje przybliżeniem KFN, ale Studio używa tych samych funkcji tekstowych co odtwarzacz.
+| Shortcut | Action |
+|---|---|
+| Ctrl/Cmd + N / O | New / Open |
+| Ctrl/Cmd + S | Save |
+| Ctrl/Cmd + Shift + S | Save As |
+| Ctrl/Cmd + Z / Ctrl/Cmd + Shift + Z (or Y) | Undo / Redo |
+| Space | Play/pause, or place the next sync marker |
+| Backspace / Enter during sync | Undo marker / finish current segment |
+| Escape | Finish synchronization or clear multi-selection |
+| Left / Right Arrow | Seek 100 ms; Shift seeks 1000 ms |
+| Home / End | Go to start / end |
+| + / − | Zoom timeline |
+| Delete | Delete selected segment |
 
-```sh
-npm run build:renderer
-npm run sync:player
-# Alternatywnie, z lokalnej kopii KaraJoy w przypiętej rewizji tekstu (lub po poprawce samego tła):
-node scripts/sync-player.cjs /sciezka/do/KaraJoy
-```
+## Limitations and technical notes
 
-## Testy
+- The editor preview uses KaraJoy renderer code, but native Electron, codecs, fonts, and stateful MilkDrop visuals can still differ from the final player in edge cases.
+- Particle effects, sprites, media transitions, and keyframes are stored in the native KJ data model. Unsupported or not-yet-exposed fields are preserved when possible.
+- There is no full MilkDrop curve editor, free-form Bézier editor, or editor for every pagination event.
+- Subtitle and syllable splitting is heuristic. Imported subtitle timings do not guarantee accurate syllable timing.
+- CD+G remains graphical content rather than editable lyric text.
+- The mixer is local monitoring and does not render a new mixed audio file.
+- The KaraJoy player is not changed by Studio. See the [KJ format documentation](https://github.com/tsanecki/KaraJoy/blob/main/docs/KJ-1.0.md).
+
+## Development
 
 ```sh
 npm test
 npm run check
 node examples/generate.cjs
+python scripts/smoke-browser.py
+python scripts/smoke-effects.py
 ```
 
-W środowisku przygotowania wersji 0.4.0: 34 testy Node przeszły, 1 pominięty (brak oryginalnych plików demonstracyjnych). Testy obejmują m.in. dwukierunkową zgodność archiwum z oryginalnym kodekiem, zachowanie danych KJ 1.5, syntetyczny KFN ZIP, sumy źródeł upstream, odzyskiwanie, LRC/SRT, sylabizację i operacje czasowe. Kontrola składni wszystkich plików JS/CJS przeszła. Test interfejsu w Chromium z atrapą IPC i pełnym adapterem renderera obejmował otwarcie demonstracji, edycję, undo/redo, wklejanie, synchronizację i przekazanie modelu do zapisu, bez błędów JavaScript. Nie jest to test natywnego Electron ani CSP/natywnych dialogów, wszystkich typów efektów wizualnych czy realnych utworów KFN.
+The renderer and importer sources are pinned under `src/upstream/`. To rebuild the generated renderer after updating the local KaraJoy source, use `npm run build:renderer` and `npm run sync:player` as described by the project scripts.
 
-Test wszystkich przykładów z odtwarzacza (po sklonowaniu jego repozytorium):
+The sample projects are `examples/demo.kj` and `examples/effect-demo.kj`; the latter demonstrates lyrics, sprites, particles, media transitions, and keyframes. Generate it with:
 
 ```sh
-# Linux / macOS
-KARAJOY_EXAMPLES=/sciezka/do/KaraJoy/examples npm run test:compat
-# PowerShell
-$env:KARAJOY_EXAMPLES='C:\\KaraJoy\\examples'
-npm run test:compat
+node examples/generate-effects.cjs
 ```
-
-## Nowość w 0.3.1 — sylabizacja angielska
-
-- W oknie **Wklej tekst piosenki** wybierz **Sylaby (EN)**. Ten sam wybór jest dostępny obok importu LRC/SRT. Oba pola są zsynchronizowane; preferencja jest zapamiętywana lokalnie. Domyślnie pozostaje PL.
-- Heurystyka EN uwzględnia grupy samogłosek, nieme końcowe `e`, końcówki `-ed`, `-es`, `-le`, zbitki spółgłosek i ręcznie dobrane wyjątki często spotykane w tekstach piosenek. Przykłady: `beau|ti|ful`, `to|geth|er`, `for|ev|er`, `run|ning`, `love`.
-- Zachowuje pisownię, wielkość liter, odstępy, interpunkcję oraz apostrofy w skrótach. Separator `|` nadal umożliwia ręczny podział.
-- Nie jest to słownik wymowy: wymowa nieregularna, akcenty i śpiewane wydłużenia wymagają czasem korekty. Importowane czasy sylab są nadal szacunkowe. Istniejące segmenty KJ nie są automatycznie zmieniane. Format KJ i renderer pozostały bez zmian.
-- Testy: `npm test` obejmuje nowe przypadki EN i zachowanie dotychczasowej sylabizacji PL. Dodatkowy test `python scripts/smoke-syllables.py` przeszedł w Chromium z atrapą IPC i pamięci preferencji: wklejanie EN, import LRC i powrót do PL. Dotychczasowy `smoke-browser.py` również przeszedł. Natywny Electron pozostaje nieprzetestowany.
-
-## Ograniczenia i kolejne kroki
-
-- Natywne testy Electron, zgodność z rzeczywistymi piosenkami i porównania klatek Player/Studio nadal wymagają weryfikacji. Podgląd używa oryginalnych funkcji renderera, lecz nie gwarantuje identycznych klatek w każdej sytuacji (zwłaszcza stanowe wizualizacje MilkDrop, kodeki i czcionki). Funkcje operatora odtwarzacza, takie jak prowadnice i odliczanie przerw, nie są częścią edytora sceny.
-- Sylabizacja PL/EN jest heurystyką, nie słownikiem fonetycznym; nawet przy użyciu AI czasy sylab są interpolowane między granicami słów. Import napisów nie dostarcza dokładnej synchronizacji sylab. CD+G pozostaje warstwą grafiki, nie edytowalnym tekstem.
-- Klatki kluczowe i krzywe są edytowane w osobnym panelu (nie bezpośrednio na głównej osi czasu). Brak swobodnych uchwytów Béziera, edytora MilkDrop, edytora wszystkich zdarzeń paginacji i pełnych szablonów projektów. Nieedytowane właściwości zachowuje zapis. Limit archiwum 256 MiB.
-- Mikser jest lokalnym odsłuchem, nie eksporterem miksu. Ścieżki synchronizują się do wybranego zegara transportu, bez gwarancji synchronizacji co do pojedynczej próbki.
-- Odtwarzacz nie został zmodyfikowany. Format: https://github.com/tsanecki/KaraJoy/blob/main/docs/KJ-1.0.md
-
-Dodatkowy test Effect Designer: `python scripts/smoke-effects.py` (przeciąganie klatki, Undo, zmiana krzywej sprite, edycja przejścia obrazu, renderowanie i zapis modelu). Oba testy przeglądarkowe uruchomiono w Chromium z atrapą IPC i bez CSP, a nie w natywnym Electron.
-
-Opcjonalny test przeglądarkowy: `pip install playwright`, `playwright install chromium`, `python scripts/smoke-browser.py` (lub ustaw `CHROMIUM_PATH` na lokalny Chromium).
-
-### Text particles (KJ 1.6)
-
-Both KaraJoy and Studio support `drip`, `explode`, `sparks` (streaks), `glitter` (twinkling stars), `bubbles` (rising outlined bubbles), and `confetti` (rotating colored strips). Studio exposes these in Effects → Text, for a layer, row, or syllable. The nearest declaration replaces inherited effects; an empty array disables them. Up to six distinct types can be combined.
-
-Common parameters: `trigger` (`start`/`end` of syllable), `duration` (100–5000 ms), `count` (1–96), `gravity` (−1200…1200), `speed` (0–800), `size` (1–16), `seed` (integer 0…4294967295), optional `color` (#RRGGBB or #RRGGBBAA), and `colorVariation` (0–100% hue rotation on the HSV wheel). Drip requires a color. Negative gravity lifts particles; bubbles rise by default. White/gray stays achromatic under hue rotation. Effects use absolute song time and seeded randomness, so seeking produces the same result in the player and Studio. Requires manifest feature `text-particles-v1`.
