@@ -29,10 +29,13 @@
       )
         throw Error("Invalid particle type");
       types.add(e.type);
+      if (e.shape !== undefined && (e.type !== "bubbles" ||
+          !["bubble", "heart", "skull"].includes(e.shape)))
+        throw Error("Invalid particle shape");
       if (
         Object.keys(e).some(
           (k) =>
-            !["type", "trigger", "color", ...Object.keys(limits)].includes(k),
+            !["type", "trigger", "color", "shape", ...Object.keys(limits)].includes(k),
         )
       )
         throw Error("Unknown particle parameter");
@@ -254,6 +257,34 @@
           if (e.type === "confetti") {
             ctx.scale(Math.cos(a.rotation * 2), 1);
             ctx.fillRect(-a.size, -a.size / 2, a.size * 2, a.size);
+          } else if (e.type === "bubbles" && e.shape === "heart") {
+            ctx.scale(a.size, a.size);
+            ctx.beginPath();
+            ctx.moveTo(0, 0.9);
+            ctx.bezierCurveTo(-2, -0.3, -0.8, -1.6, 0, -0.6);
+            ctx.bezierCurveTo(0.8, -1.6, 2, -0.3, 0, 0.9);
+            ctx.closePath();
+            ctx.fill();
+          } else if (e.type === "bubbles" && e.shape === "skull") {
+            ctx.scale(a.size, a.size);
+            ctx.beginPath();
+            ctx.moveTo(-0.65, 0.4);
+            ctx.bezierCurveTo(-1.6, -1.6, 1.6, -1.6, 0.65, 0.4);
+            ctx.lineTo(0.55, 1);
+            ctx.lineTo(-0.55, 1);
+            ctx.closePath();
+            // Even-odd holes remain transparent over any song background.
+            for (const x of [-0.38, 0.38]) {
+              ctx.moveTo(x + 0.22, -0.12);
+              ctx.ellipse(x, -0.12, 0.22, 0.26, 0, 0, Math.PI * 2);
+              ctx.closePath();
+            }
+            ctx.moveTo(0, 0.18);
+            ctx.lineTo(-0.14, 0.43);
+            ctx.lineTo(0.14, 0.43);
+            ctx.closePath();
+            for (const x of [-0.25, 0.15]) ctx.rect(x, 0.68, 0.1, 0.32);
+            ctx.fill("evenodd");
           } else if (e.type === "bubbles") {
             ctx.beginPath();
             ctx.ellipse(0, 0, a.size, a.size, 0, 0, Math.PI * 2);

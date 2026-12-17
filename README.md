@@ -243,3 +243,9 @@ The sample projects are `examples/demo.kj` and `examples/effect-demo.kj`; the la
 ```sh
 node examples/generate-effects.cjs
 ```
+
+### Eksport video
+
+Przycisk **Eksport video** zapisuje scenę z dźwiękiem jako **WebM (VP8 + Opus), 30 FPS**, w rozdzielczości projektu. Eksport obejmuje cały utwór od początku i korzysta z aktualnych ustawień miksera odsłuchu. Nie zawiera zaznaczeń ani kontrolek edytora. Nie wymaga instalacji FFmpeg.
+
+Eksport odbywa się w czasie rzeczywistym: pozostaw okno aktywne i nie minimalizuj go. Postęp jest widoczny w oknie eksportu; można go anulować. Po zakończeniu wybierz miejsce zapisu. Limit nagrania wynosi 512 MiB. Odtwarzanie po eksporcie jest zatrzymane, a poprzednia pozycja i prędkość zostają przywrócone.

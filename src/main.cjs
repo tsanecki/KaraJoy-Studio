@@ -56,3 +56,5 @@ try {
 } catch(error) { console.warn('Aktualizacje Studio niedostępne',error.message); }
 win.loadFile(path.join(__dirname,'index.html'));});
 app.on('window-all-closed',()=>app.quit());
+
+handle('studio:exportVideo',async(title,data)=>{if(!(data instanceof ArrayBuffer)||data.byteLength===0||data.byteLength>512*1024*1024)throw Error('Niepoprawne dane video');const name=String(title||'piosenka').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,120);const r=await dialog.showSaveDialog(win,{defaultPath:name+'.webm',filters:[{name:'WebM video',extensions:['webm']}]});if(r.canceled)return null;const target=r.filePath.toLowerCase().endsWith('.webm')?r.filePath:r.filePath+'.webm';await atomic(target,Buffer.from(data));return target;});
