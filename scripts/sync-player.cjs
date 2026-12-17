@@ -3,7 +3,7 @@
 const fs=require('node:fs/promises'),path=require('node:path'),{createHash}=require('node:crypto'),vm=require('node:vm');
 const hashes=require('./player-sha.json'),pins=require('./player-text-pins.json');
 const root=path.join(__dirname,'../src/upstream'),local=process.argv[2];
-const modules=['timeline.js','text-effects.js','cdg.js','pagination.js','sprite.js','lyric-guides.js','instrumental-breaks.js','media-effects.js','milkdrop.js','milkdrop-render.js'];
+const modules=['timeline.js','text-effects.js','text-particles.js','cdg.js','pagination.js','sprite.js','lyric-guides.js','instrumental-breaks.js','media-effects.js','milkdrop.js','milkdrop-render.js'];
 const nodeFiles=['kj.cjs','zip.cjs','import.cjs','video.cjs','kfn-effects.cjs','kfn-media.cjs','kfn-metadata.cjs','kfn-milkdrop.cjs','kfn-sprites.cjs'];
 const sha256=s=>createHash('sha256').update(s).digest('hex');
 const blob=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
