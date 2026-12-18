@@ -30,15 +30,23 @@ body main.adjustable-layout .center.adjustable-center {
   margin-left: auto;
 }
 .adjustable-layout > aside > h2:first-child { display: flex; align-items: center; gap: 4px; }
-.adjustable-layout > aside.panel-collapsed { padding: 5px; overflow: hidden; }
+.adjustable-layout > aside.panel-collapsed { padding: 4px; overflow: hidden; }
 .adjustable-layout > aside.panel-collapsed > :not(h2:first-child) { display: none; }
 .adjustable-layout > aside.panel-collapsed > h2:first-child {
-  flex-direction: column-reverse;
+  flex-direction: row;
   writing-mode: vertical-rl;
+  width: 100%;
   gap: 10px;
   margin: 0;
 }
-.adjustable-layout > aside.panel-collapsed .panel-toggle { writing-mode: horizontal-tb; margin: 0; }
+.adjustable-layout > aside.panel-collapsed .panel-toggle {
+  order: -1;
+  writing-mode: inherit;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
 .adjustable-center > .panel-collapsed > :not(.sectionhead),
 .adjustable-center > .panel-collapsed > .sectionhead > :not(h2):not(.panel-toggle) { display: none; }
 .adjustable-center > .panel-collapsed > .sectionhead {
