@@ -1,0 +1,65 @@
+/* Adjustable workspace; existing project and editor state are untouched. */
+main.adjustable-layout {
+  --left-width: 235px;
+  --right-width: 250px;
+  grid-template-columns: var(--left-width) minmax(0, 1fr) var(--right-width);
+}
+@media (max-width: 1100px) {
+  main.adjustable-layout { --left-width: 190px; --right-width: 200px; }
+}
+main.adjustable-layout.left-collapsed { --left-width: 36px; }
+main.adjustable-layout.right-collapsed { --right-width: 36px; }
+body main.adjustable-layout .center.adjustable-center {
+  grid-template-rows: var(--panel-rows, minmax(180px, 1.3fr) 8px 220px 8px minmax(160px, 1fr));
+  gap: 0;
+  min-width: 0;
+  overflow: auto;
+}
+.adjustable-center > .stagepanel { grid-row: 1; }
+.adjustable-center > .timelinepanel { grid-row: 3; }
+.adjustable-center > .lyricpanel, .adjustable-center > .effectpanel { grid-row: 5; }
+.adjustable-center > .panel-splitter:nth-child(2) { grid-row: 2; }
+.adjustable-center > .panel-splitter:nth-child(4) { grid-row: 4; }
+.panel-toggle {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1;
+  margin-left: auto;
+}
+.adjustable-layout > aside > h2:first-child { display: flex; align-items: center; gap: 4px; }
+.adjustable-layout > aside.panel-collapsed { padding: 5px; overflow: hidden; }
+.adjustable-layout > aside.panel-collapsed > :not(h2:first-child) { display: none; }
+.adjustable-layout > aside.panel-collapsed > h2:first-child {
+  flex-direction: column-reverse;
+  writing-mode: vertical-rl;
+  gap: 10px;
+  margin: 0;
+}
+.adjustable-layout > aside.panel-collapsed .panel-toggle { writing-mode: horizontal-tb; margin: 0; }
+.adjustable-center > .panel-collapsed > :not(.sectionhead),
+.adjustable-center > .panel-collapsed > .sectionhead > :not(h2):not(.panel-toggle) { display: none; }
+.adjustable-center > .panel-collapsed > .sectionhead {
+  padding: 4px 8px;
+  flex-wrap: nowrap;
+  border-bottom: 0;
+}
+.adjustable-center .sectionhead > h2 { min-width: 0; }
+.adjustable-center .tablewrap { min-height: 0; }
+.panel-splitter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+  outline-offset: -2px;
+}
+.panel-splitter::after { content: ''; width: 40px; height: 3px; border-radius: 2px; background: var(--line); }
+.panel-splitter:not(.splitter-disabled):hover::after,
+.panel-splitter.dragging::after,
+.panel-splitter:focus-visible::after { background: var(--accent); }
+.panel-splitter.splitter-disabled { cursor: default; }
+.panel-splitter.splitter-disabled::after { visibility: hidden; }
