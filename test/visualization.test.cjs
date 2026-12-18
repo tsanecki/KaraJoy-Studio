@@ -22,6 +22,34 @@ test('100 presets match the renderer, embed a complete JSON copy and a numeric f
   assert.throws(()=>assets.encode('__proto__'));
   assert.equal(context.StudioPresetAdapter.parse('[preset00]\n// KJ-Butterchurn-1 constructor\nzoom=1').bundledName,undefined);
 });
+test('Studio uses the player WebGL path for supported numeric MilkDrop presets', () => {
+  const loaded = [], captured = [];
+  const gl = { isContextLost: () => false, getExtension: () => null };
+  const context = vm.createContext({
+    MilkDrop: require('../src/upstream/milkdrop.js'),
+    document: { createElement: () => ({
+      getContext: (type) => type === 'webgl2' ? gl : { drawImage() {} },
+    }) },
+    butterchurn: { default: { createVisualizer: () => ({
+      loadPreset: (preset) => loaded.push(preset),
+      render: ({ audioLevels }) => captured.push(audioLevels.timeByteArray[0]),
+    }) } },
+  });
+  for (const file of ['butterchurn/background.js', 'butterchurn/song-visuals.js',
+    'butterchurn/presets.js', 'preset-preview.js'])
+    vm.runInContext(source(file), context);
+  const adapter = context.StudioPresetAdapter;
+  adapter.load({ scene: { layers: [{ type: 'visualization' }] }, manifest: {} }, (message) => assert.fail(message));
+  const preset = adapter.parse('[preset00]\nfDecay=0.93\nper_pixel_1=zoom=1.1;');
+  assert.equal(preset.warnings.length, 0);
+  adapter.capture({ getByteTimeDomainData: (array) => array.fill(140) });
+  context.preset = preset;
+  assert.ok(vm.runInContext("songVisuals.frame('layer', 'preset', () => butterPreset(preset), 1000)", context));
+  assert.equal(typeof loaded[0].pixel_eqs, 'function');
+  assert.deepEqual(captured, [140]);
+  adapter.reset();
+  assert.equal(vm.runInContext('songVisuals', context), null);
+});
 test('Studio saves KJ 1.5 and reopens after Player round trip with layers behind lyrics',()=>{
   const k=demo(),added=new Set(),a=assets.store(k,added,'test.milk',assets.encode(names[0]));
   const l=layers.apply(k,a,'visual');

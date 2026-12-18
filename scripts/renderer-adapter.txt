@@ -1,8 +1,136 @@
-;globalThis.PlayerPreview=(()=>{
-let canvas,ctx,song,media=new Map(),seq=0,visualAudio=MilkDrop.silence(),lyricPreferences=LyricGuides.normalize({breakMin:0}),signature='',loading=false;
-let report=()=>{};const status=s=>report(s);
+;globalThis.PlayerPreview = (() => {
+  let canvas, ctx, song, media = new Map(), seq = 0, signature = '', loading = false;
+  let visualAudio = MilkDrop.silence(), lyricPreferences = LyricGuides.normalize({ breakMin: 0 });
+  let report = () => {};
+  const status = (message) => report(message);
 /* PLAYER_RENDER_FUNCTIONS */
-async function prepare(p,urls,notify){report=notify;const sig=JSON.stringify(p.scene.layers.map(l=>[l.id,l.type,l.asset,l.colorKey,l.mediaEffects&&MediaEffects.imageIds(l),l.visualization&&[l.visualization.presetAsset,...(l.visualization.events||[]).filter(e=>e.property==='preset').map(e=>e.value)]]))+JSON.stringify([...urls]);if(sig===signature)return;signature=sig;globalThis.StudioPresetAdapter?.reset();loading=true;const gen=++seq;for(const m of media.values())if(m instanceof HTMLVideoElement){m.pause();m.removeAttribute('src');m.load();}media=new Map();tintCache=null;try{for(const l of p.scene.layers){if(gen!==seq)return;const u=id=>urls.get(id);if(l.type==='image'&&l.mediaEffects){for(const id of MediaEffects.imageIds(l)){if(!media.has('asset:'+id)){const img=new Image();img.src=u(id);media.set('asset:'+id,img);}}}else if(l.type==='image'||l.type==='sprite'){const img=new Image();if(l.type==='sprite'&&l.colorKey)img.onload=()=>{if(gen!==seq)return;try{if(img.naturalWidth*img.naturalHeight>16777216)throw Error('Sprite too large');const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const g=c.getContext('2d');g.drawImage(img,0,0);const data=g.getImageData(0,0,c.width,c.height);Sprite.applyColorKey(data.data,l.colorKey);g.putImageData(data,0,0);media.set(l.id,c);}catch(e){status(e.message);}};img.src=u(l.asset);media.set(l.id,img);}else if(l.type==='video'){const v=document.createElement('video');v.muted=true;v.preload='auto';v.src=u(l.asset);media.set(l.id,v);}else if(l.type==='cdg'){const b=await fetch(u(l.asset)).then(r=>r.arrayBuffer());if(gen!==seq)return;const c=document.createElement('canvas');c.width=288;c.height=192;media.set(l.id,{decoder:new CDG(new Uint8Array(b)),canvas:c});}else if(l.type==='visualization'){const presets=new Map();for(const id of new Set([l.visualization.presetAsset,...(l.visualization.events||[]).filter(e=>e.property==='preset').map(e=>e.value)].filter(Boolean))){const b=await fetch(u(id)).then(r=>r.arrayBuffer());if(gen!==seq)return;if(b.byteLength>262144)throw Error('MilkDrop preset too large');presets.set(id,(globalThis.StudioPresetAdapter?.parse||MilkDrop.parsePreset)(new TextDecoder().decode(b)));}media.set(l.id,globalThis.StudioPresetAdapter?.create(presets,status)??MilkDropRender.create(presets));}}}catch(e){status(e.message);}finally{if(gen===seq)loading=false;}}
-function draw(c,p,t,playing,rate,analyser){canvas=c;ctx=c.getContext('2d');song=p;if(c.width!==p.scene.width)c.width=p.scene.width;if(c.height!==p.scene.height)c.height=p.scene.height;visualAudio=analyser&&playing?MilkDrop.readAnalyser(analyser):MilkDrop.silence();globalThis.StudioPresetAdapter?.capture(playing?analyser:null);if(!loading)render(t,playing,rate);}
-function reset(){globalThis.StudioPresetAdapter?.reset();seq++;signature='';loading=false;for(const m of media.values())if(m instanceof HTMLVideoElement){m.pause();m.removeAttribute('src');m.load();}media.clear();}
-return {prepare,draw,reset};})();
+  function clearMedia() {
+    globalThis.StudioPresetAdapter?.reset();
+    for (const resource of media.values()) {
+      if (!(resource instanceof HTMLVideoElement)) continue;
+      resource.pause();
+      resource.removeAttribute('src');
+      resource.load();
+    }
+    media = new Map();
+    tintCache = null;
+  }
+
+  async function prepare(project, urls, notify) {
+    report = notify || (() => {});
+    const layers = project.scene.layers;
+    const next = JSON.stringify(layers.map((layer) => [
+      layer.id, layer.type, layer.asset, layer.colorKey,
+      layer.mediaEffects && MediaEffects.imageIds(layer),
+      layer.visualization && [
+        layer.visualization.presetAsset,
+        ...(layer.visualization.events || []).filter((event) => event.property === 'preset').map((event) => event.value),
+      ],
+    ])) + JSON.stringify([...urls]);
+    if (signature === next) return;
+    signature = next;
+    loading = true;
+    const generation = ++seq;
+    try {
+      clearMedia();
+      globalThis.StudioPresetAdapter?.load(project, status);
+      for (const layer of layers) {
+        if (generation !== seq) return;
+        try {
+          if (layer.type === 'image' && layer.mediaEffects) {
+            for (const id of MediaEffects.imageIds(layer)) {
+              if (media.has('asset:' + id)) continue;
+              const image = new Image();
+              image.src = urls.get(id);
+              media.set('asset:' + id, image);
+            }
+          } else if (layer.type === 'image' || layer.type === 'sprite') {
+            const image = new Image();
+            if (layer.type === 'sprite' && layer.colorKey) image.onload = () => {
+              if (generation !== seq) return;
+              try {
+                if (image.naturalWidth * image.naturalHeight > 16777216) throw Error('Sprite too large for color key');
+                const surface = document.createElement('canvas');
+                surface.width = image.naturalWidth;
+                surface.height = image.naturalHeight;
+                const c = surface.getContext('2d');
+                c.drawImage(image, 0, 0);
+                const pixels = c.getImageData(0, 0, surface.width, surface.height);
+                Sprite.applyColorKey(pixels.data, layer.colorKey);
+                c.putImageData(pixels, 0, 0);
+                media.set(layer.id, surface);
+              } catch (error) {
+                status('Sprite: ' + error.message);
+              }
+            };
+            image.src = urls.get(layer.asset);
+            media.set(layer.id, image);
+          } else if (layer.type === 'video') {
+            const video = document.createElement('video');
+            video.muted = video.defaultMuted = video.playsInline = true;
+            video.preload = 'auto';
+            video.addEventListener('error', () => {
+              if (generation === seq) status('Nie można odtworzyć wideo: ' + (video.error?.message || layer.id));
+            });
+            video.src = urls.get(layer.asset);
+            media.set(layer.id, video);
+          } else if (layer.type === 'cdg') {
+            const bytes = await fetch(urls.get(layer.asset)).then((response) => response.arrayBuffer());
+            if (generation !== seq) return;
+            const surface = document.createElement('canvas');
+            surface.width = 288;
+            surface.height = 192;
+            media.set(layer.id, { decoder: new CDG(new Uint8Array(bytes)), canvas: surface });
+          } else if (layer.type === 'visualization') {
+            const presets = new Map();
+            const presetIds = [layer.visualization.presetAsset,
+              ...(layer.visualization.events || []).filter((event) => event.property === 'preset').map((event) => event.value)];
+            for (const id of new Set(presetIds.filter(Boolean))) {
+              try {
+                const response = await fetch(urls.get(id));
+                if (!response.ok) throw Error('MilkDrop preset unavailable');
+                const bytes = await response.arrayBuffer();
+                if (generation !== seq) return;
+                if (bytes.byteLength > 262144) throw Error('MilkDrop preset too large');
+                const parse = globalThis.StudioPresetAdapter?.parse || MilkDrop.parsePreset;
+                presets.set(id, parse(new TextDecoder().decode(bytes)));
+              } catch (error) {
+                if (generation !== seq) return;
+                status('MilkDrop: ' + error.message);
+              }
+            }
+            media.set(layer.id, MilkDropRender.create(presets));
+          }
+        } catch (error) {
+          if (generation === seq) status(error.message);
+        }
+      }
+    } finally {
+      if (generation === seq) loading = false;
+    }
+  }
+
+  function draw(surface, project, time, playing, rate, analyser) {
+    canvas = surface;
+    ctx = surface.getContext('2d');
+    song = project;
+    if (surface.width !== project.scene.width) surface.width = project.scene.width;
+    if (surface.height !== project.scene.height) surface.height = project.scene.height;
+    visualAudio = analyser && playing ? MilkDrop.readAnalyser(analyser) : MilkDrop.silence();
+    globalThis.StudioPresetAdapter?.capture(playing ? analyser : null);
+    if (!loading) return renderStage(time, playing, rate);
+  }
+
+  function setLyricPreferences(preferences) {
+    lyricPreferences = LyricGuides.normalize({ ...preferences, breakMin: 0 });
+  }
+
+  function reset() {
+    seq++;
+    signature = '';
+    loading = false;
+    clearMedia();
+  }
+
+  return { prepare, draw, reset, setLyricPreferences };
+})();

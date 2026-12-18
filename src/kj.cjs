@@ -3,7 +3,7 @@ const {pack,unpack,valid,MAX}=require('./zip.cjs');
 const {createHash,randomUUID}=require('node:crypto');
 const path=require('node:path');
 const mime={mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg',flac:'audio/flac',m4a:'audio/mp4',aac:'audio/aac',mp4:'video/mp4',webm:'video/webm',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',bmp:'image/bmp',ttf:'font/ttf',otf:'font/otf',woff:'font/woff',woff2:'font/woff2',cdg:'application/x-cdg',milk:'application/x-milkdrop',ini:'application/octet-stream'};
-const features=['timeline-v1','lyrics-v1','cdg-packets','visual-style-v1','text-effects-v1','pagination-v1','sprites-v1','media-effects-v1','milkdrop-v1','text-particles-v1'];
+const features=['timeline-v1','lyrics-v1','cdg-packets','visual-style-v1','text-effects-v1','pagination-v1','sprites-v1','media-effects-v1','media-transitions-v2','kfn-motion-v2','kfn-separated-pairs-v1','milkdrop-v1','text-particles-v1'];
 const types=['lyrics','text','solid','image','video','sprite','cdg','visualization'];
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const num=Number.isFinite, range=x=>x&&num(x.start)&&num(x.end)&&x.start>=0&&x.end>=x.start;

@@ -209,6 +209,26 @@ function kfnLayout(s) {
     if (count === 1) return "voice";
     if (count === 2 && s.has("inactivecolor") && on(s.get("isfill")))
       return "voicePair";
+    // Some Studio ID=2 backing tracks reserve four (or more) slots but
+    // explicitly separate two-line stanzas with empty TextN rows. The
+    // empty rows are page boundaries, not timed syllables. Recognize only
+    // fully synchronized, repeated pairs below the stage centre; leave
+    // ordinary/dynamic pagination and incomplete imports unchanged.
+    if (
+      Number.isInteger(count) && count > 2 && count <= 64 &&
+      Number(s.get("offsety")) < 0 && s.has("inactivecolor") &&
+      on(s.get("isfill"))
+    ) {
+      const rows = indexed(s, "text");
+      const groups = rows.join("\n").trim().split(/\n(?:[ \t]*\n)+/);
+      const syncCount = indexed(s, "sync").flatMap((x) => x.split(",")).length;
+      if (
+        groups.length > 1 &&
+        groups.every((g) => g.split("\n").length === 2) &&
+        rows.flatMap(tokens).length === syncCount
+      )
+        return "voicePairSeparated";
+    }
   }
   if (
     count > 1 &&
@@ -363,10 +383,20 @@ function lyricStyle(s, index) {
     style.fontSize = Math.max(12, style.fontSize * 0.8);
   }
   style.kfnLayout = layout;
+  if (layout === "voicePairSeparated") {
+    // Measured in a 720-high scene: the centre of the authored pair at
+    // OffsetY=-230 is ~636, and the baselines are ~66 px apart.
+    // Stationary text is less horizontally compressed than moving text.
+    const halfStep = style.fontSize * 0.75;
+    style.y = Math.max(halfStep + style.fontSize / 2,
+      Math.min(720 - halfStep - style.fontSize / 2,
+        360 - (Number.isFinite(offset) ? offset : 0) * 1.2));
+  }
   if (layout === "scroll")
     style.kfnSpeed = Number(s.get("trajectory").split("*")[1] ?? 1);
   style.lookAhead =
-    layout === "scroll" ? Math.round(5000 / style.kfnSpeed) : 1500;
+    layout === "scroll" ? Math.round(5000 / style.kfnSpeed) :
+      layout === "voicePairSeparated" ? 1300 : 1500;
   return style;
 }
 function baseLyricStyle(s, index) {
@@ -483,7 +513,7 @@ function mediaOpacity(s, field, effect, n, warnings) {
 // A blank source row is a stronger break cue; do not cap intra-line notes,
 // static title/credit layers, native KJ, or normal short line transitions.
 function shortenKfnLineEnds(lines, rowIndices, rows, section) {
-  const voice = ["voice", "voicePair"].includes(kfnLayout(section));
+  const voice = ["voice", "voicePair", "voicePairSeparated"].includes(kfnLayout(section));
   if (
     !voice &&
     (section.get("id") !== "1" ||
@@ -924,6 +954,10 @@ function* kfnSteps(b, name) {
   }
   if (li) {
     k.manifest.requiredFeatures.push("text-effects-v1");
+    if (k.scene.layers.some((l) => l.kfnLayout === "voicePairSeparated")) {
+      k.manifest.requiredFeatures.push("kfn-separated-pairs-v1");
+      warnings.push("KFN: explicit two-line backing stanzas use reference-calibrated size, position and timing.");
+    }
     warnings.push(
       "KFN: text presets and style transitions use provisional coordinate/time conventions.",
     );

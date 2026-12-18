@@ -25,7 +25,57 @@ async function action(fn){if(working)return;working=true;try{await fn();}catch(e
 function leave(){return !dirty()||confirm('Projekt zawiera niezapisane zmiany. Kontynuować bez zapisywania?');}
 function clearMedia(){Player()?.reset();clearMix();waveCache.clear();wavePending.clear();looping=false;loopRange=[0,0];$('loop').textContent='Pętla: nie';multi.clear();assetEpoch++;audio.pause();audio.removeAttribute('src');audio.dataset.track='';audio.load();for(const m of media.values())if(m instanceof HTMLVideoElement){m.pause();m.removeAttribute('src');m.load();}for(const u of urls.values())URL.revokeObjectURL(u);for(const f of fonts)document.fonts.delete(f);media.clear();urls.clear();fonts=[];peaks=[];trackId=null;durationOverride=0;}
 async function load(p){if(!p)return;clearMedia();virtualTime=0;project=p;trackId=p.manifest.audio[0]?.asset||null;selected=p.scene.layers.find(l=>l.type==='lyrics')?.id||p.scene.layers[0]?.id;selection=null;tap=null;undo=[];redo=[];zoom=1;saved=snap();autosaved='';refreshAll();await refreshMedia();status('Projekt otwarty.');}
-async function refreshMedia(){const epoch=++assetEpoch;if(!project)return;for(const a of project.manifest.assets){if(urls.has(a.id)||! /^(audio|video|image|font)\//.test(a.mime)&&!['application/x-cdg','application/x-milkdrop'].includes(a.mime))continue;const bytes=await api.bytes(a.path);if(epoch!==assetEpoch)return;const u=URL.createObjectURL(new Blob([bytes],{type:a.mime}));urls.set(a.id,u);if(!Player()&&a.mime.startsWith('image/')){const m=new Image();m.src=u;media.set(a.id,m);}else if(!Player()&&a.mime.startsWith('video/')){const m=document.createElement('video');m.muted=true;m.preload='auto';m.src=u;media.set(a.id,m);}else if(a.mime.startsWith('font/')){try{const f=new FontFace('kj-'+a.id,`url(${u})`);await f.load();if(epoch!==assetEpoch)return;document.fonts.add(f);fonts.push(f);}catch(e){status('Nie można wczytać czcionki '+a.name);}}}if(epoch!==assetEpoch)return;const tracks=project.manifest.audio;if(!tracks.some(a=>a.asset===trackId))trackId=tracks[0]?.asset||null;renderTracks();if(trackId&&audio.dataset.track!==trackId){audio.dataset.track=trackId;audio.src=urls.get(trackId)||'';audio.playbackRate=Number($('rate').value);waveform(trackId);configureMix();}else if(!trackId){audio.removeAttribute('src');audio.dataset.track='';audio.load();peaks=[];}for(const a of tracks)waveform(a.asset);configureMix();await Player()?.prepare(project,urls,status);}
+async function refreshMedia() {
+  const epoch = ++assetEpoch;
+  if (!project) return;
+  for (const asset of project.manifest.assets) {
+    if (urls.has(asset.id) || (!/^(audio|video|image|font)\//.test(asset.mime) &&
+        !['application/x-cdg', 'application/x-milkdrop'].includes(asset.mime))) continue;
+    const bytes = await api.bytes(asset.path);
+    if (epoch !== assetEpoch) return;
+    const url = URL.createObjectURL(new Blob([bytes], { type: asset.mime }));
+    if (asset.mime.startsWith('font/')) {
+      try {
+        const font = new FontFace('kj-' + asset.id, `url(${url})`);
+        await font.load();
+        if (epoch === assetEpoch) {
+          document.fonts.add(font);
+          fonts.push(font);
+        }
+      } catch {
+        if (epoch === assetEpoch) status('Nie można wczytać czcionki ' + asset.name);
+      }
+      if (epoch !== assetEpoch) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+    } else if (!Player() && asset.mime.startsWith('image/')) {
+      const image = new Image();
+      image.src = url;
+      media.set(asset.id, image);
+    } else if (!Player() && asset.mime.startsWith('video/')) {
+      const video = document.createElement('video');
+      video.muted = true;
+      video.preload = 'auto';
+      video.src = url;
+      media.set(asset.id, video);
+    }
+    urls.set(asset.id, url);
+  }
+  renderTracks();
+  if (trackId && audio.dataset.track !== trackId) {
+    audio.dataset.track = trackId;
+    audio.src = urls.get(trackId);
+    audio.currentTime = 0;
+  } else if (!trackId) {
+    audio.removeAttribute('src');
+    audio.dataset.track = '';
+    audio.load();
+    peaks = [];
+  }
+  configureMix();
+  await Player()?.prepare(project, urls, status);
+}
 async function waveform(aid){const u=urls.get(aid);if(!u||waveCache.has(aid)||wavePending.has(aid))return;wavePending.add(aid);let ctx;try{ctx=new AudioContext();const b=await fetch(u).then(r=>r.arrayBuffer()),d=await ctx.decodeAudioData(b);if(urls.get(aid)!==u)return;const ch=d.getChannelData(0),n=2500,step=Math.max(1,Math.ceil(ch.length/n)),p=Array.from({length:Math.ceil(ch.length/step)},(_,i)=>{let v=0;for(let j=i*step;j<Math.min(ch.length,(i+1)*step);j++)v=Math.max(v,Math.abs(ch[j]));return v;});waveCache.set(aid,{p,duration:d.duration*1000});if(trackId===aid){durationOverride=d.duration*1000;peaks=p;}}catch(e){if(trackId===aid)status('Brak przebiegu audio (odsłuch może nadal działać).');}finally{wavePending.delete(aid);ctx?.close().catch(()=>{});}}
 function renderTracks(){const t=$('track');t.replaceChildren();for(const a of project.manifest.audio){const o=el('option',a.name||project.manifest.assets.find(x=>x.id===a.asset)?.name||a.role||a.asset);o.value=a.asset;t.append(o);}t.value=trackId||'';renderMix();}
 function refreshAll(){if(!project)return;const m=project.manifest,s=project.scene;for(const [k,v] of Object.entries({title:m.title,artist:m.artist||'',genre:m.genre||'',width:s.width,height:s.height,background:s.background||'#10182c'}))$(k).value=v;$('resolution').textContent=`${s.width} × ${s.height}`;$('assetcount').textContent=m.assets.length;$('format').textContent='KJ '+m.version+' · '+m.requiredFeatures.join(', ');$('assets').replaceChildren();for(const a of m.assets){const e=el('div',undefined,'item');e.append(el('span',a.name||a.id),el('small',a.mime.split('/')[0]));e.title=a.name+' · '+(a.size/1048576).toFixed(2)+' MiB';$('assets').append(e);}$('layers').replaceChildren();for(const l of [...s.layers].reverse()){const b=btn('',()=>{stopTap();selected=l.id;selection=null;refreshAll();});b.className='item'+(l.id===selected?' selected':'');b.append(el('small',({lyrics:'T',text:'T',solid:'■',image:'▧',video:'▶',sprite:'✦',cdg:'CDG',visualization:'~'})[l.type]||'?'),el('span',l.name||l.id),el('small',l.type));$('layers').append(b);}const warnings=Player()?s.layers.filter(l=>!['lyrics','text','solid','image','video','sprite','cdg','visualization'].includes(l.type)).map(l=>'opcjonalna warstwa '+l.type):['brak modułu pełnego renderera — npm run sync:player',...Preview.warnings(s)];$('previewwarning').hidden=!warnings.length;$('previewwarning').textContent='Podgląd niepełny: '+warnings.join(', ')+'. Dane zachowane przy zapisie.';renderInspector();renderSegments();renderTracks();updateStatus();globalThis.EffectUI?.refresh();}
@@ -59,6 +109,22 @@ window.addEventListener('keydown',e=>{if($('aiDialog')?.open)return;if(e.ctrlKey
 
 // 0.2: interaction layer, independent from KJ serialization.
 const Player=()=>globalThis.PlayerPreview;
+const previewEffects = $('previewEffects');
+const previewFields = Array.from(previewEffects.querySelectorAll('select'));
+let savedPreviewEffects = {};
+try { savedPreviewEffects = JSON.parse(localStorage.getItem('kj-studio-preview-effects')) || {}; } catch {}
+for (const field of previewFields) {
+  const saved = savedPreviewEffects[field.name];
+  if (Array.from(field.options).some((option) => option.value === saved)) field.value = saved;
+}
+function applyPreviewEffects() {
+  const preferences = Object.fromEntries(previewFields.map((field) => [field.name, field.value]));
+  Player()?.setLyricPreferences(preferences);
+  try { localStorage.setItem('kj-studio-preview-effects', JSON.stringify(preferences)); } catch {}
+}
+previewEffects.addEventListener('change', applyPreviewEffects);
+applyPreviewEffects();
+
 function initAudio(){if(audioCtx)return;audioCtx=new AudioContext();masterGain=audioCtx.createGain();analyser=audioCtx.createAnalyser();masterGain.connect(analyser);analyser.connect(audioCtx.destination);const src=audioCtx.createMediaElementSource(audio);const g=audioCtx.createGain();src.connect(g);g.connect(masterGain);audio._gain=g;for(const f of followers.values())connectFollower(f);updateMix();}
 function connectFollower(f){if(!audioCtx||f.gain)return;f.source=audioCtx.createMediaElementSource(f.audio);f.gain=audioCtx.createGain();f.source.connect(f.gain);f.gain.connect(masterGain);}
 function clearMix(){for(const f of followers.values()){f.audio.pause();f.audio.removeAttribute('src');f.audio.load();f.source?.disconnect();f.gain?.disconnect();}followers.clear();mixSettings.clear();}

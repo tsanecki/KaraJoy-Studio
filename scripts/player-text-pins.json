@@ -1,12 +1,12 @@
 {
-  "baseCommit": "d0142bd2b04e5987c2524cca94fe3309fb386629",
-  "textCommit": "3781c3c4c6f10bac9ec362751694904da07e82bc",
-  "baseRendererBlob": "855af94810932deb78620b0cb32d755aac1a753c",
-  "sourceImportBlob": "e9824f79ba9166b686fc79a61c727841fbb19e5d",
-  "textFragmentSha256": "ed93b3e292a308da05acc45ee1e5e1801d391c2b9d17124d0a7f0c9b66d96b87",
-  "baseRenderTailSha256": "e9e9e512a24a550b458d841cc456c3e37ceb44d61259919cc4acf5af6d00f591",
-  "retainedModules": [
-    "lyric-guides.js",
-    "instrumental-breaks.js"
-  ]
+  "commit": "63a9fcc5de81d08cda9c219510ff7bf1b25507d4",
+  "renderFragmentSha256": "0d51b75bad84171f8f5c8aff4582489cfa82a42d74a1ca5960be51200b23a3a3",
+  "bundledModules": [
+    "text-particles.js",
+    "lyric-guides.js"
+  ],
+  "visualModules": {
+    "background.js": "butterchurn/background.js",
+    "song-visuals.js": "butterchurn/song-visuals.js"
+  }
 }

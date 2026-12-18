@@ -219,7 +219,8 @@
     const rows = l.lines,
       kind = l.kfnLayout;
     if (!rows.length) return [];
-    if (kind === "voicePair") return voicePairRows(l, t);
+    if (kind === "voicePair" || kind === "voicePairSeparated")
+      return voicePairRows(l, t);
     if (kind === "caption") {
       const start = rows[0].start - 1500,
         end = rows.at(-1).end + 600;

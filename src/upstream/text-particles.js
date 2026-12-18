@@ -30,7 +30,7 @@
         throw Error("Invalid particle type");
       types.add(e.type);
       if (e.shape !== undefined && (e.type !== "bubbles" ||
-          !["bubble", "heart", "skull"].includes(e.shape)))
+          !["bubble", "heart", "skull", "star"].includes(e.shape)))
         throw Error("Invalid particle shape");
       if (
         Object.keys(e).some(
@@ -131,6 +131,19 @@
       duration,
       active: t >= start && t < start + duration,
     };
+  }
+  function drawStar(ctx, size, points, innerScale, rotation = 0) {
+    ctx.beginPath();
+    for (let j = 0; j < points * 2; j++) {
+      const angle = rotation + (j * Math.PI) / points;
+      const radius = j % 2 ? size * innerScale : size;
+      const x = Math.cos(angle) * radius;
+      const y = Math.sin(angle) * radius;
+      if (j === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
   }
   function state(e, p, t, width, height) {
     const q = timing(e, p, t);
@@ -285,6 +298,8 @@
             ctx.closePath();
             for (const x of [-0.25, 0.15]) ctx.rect(x, 0.68, 0.1, 0.32);
             ctx.fill("evenodd");
+          } else if (e.type === "bubbles" && e.shape === "star") {
+            drawStar(ctx, a.size, 5, 0.45, -Math.PI / 2);
           } else if (e.type === "bubbles") {
             ctx.beginPath();
             ctx.ellipse(0, 0, a.size, a.size, 0, 0, Math.PI * 2);
@@ -307,16 +322,7 @@
             ctx.lineTo(a.size * 2, 0);
             ctx.stroke();
           } else {
-            ctx.beginPath();
-            for (let j = 0; j < 8; j++) {
-              const angle = (j * Math.PI) / 4,
-                r = j % 2 ? a.size * 0.25 : a.size;
-              const x = Math.cos(angle) * r,
-                y = Math.sin(angle) * r;
-              j ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-            }
-            ctx.closePath();
-            ctx.fill();
+            drawStar(ctx, a.size, 4, 0.25);
           }
         } finally {
           ctx.restore();

@@ -147,6 +147,8 @@ Keyframes can target the whole layer or the selected lyric segment. Animate X/Y 
 
 ### Text effects
 
+The Studio preview and WebM export render particle effects saved in the project. KaraJoy Player applies automatic word effects as a playback preference.
+
 On a lyrics layer, **Text effects** provide highlight mode (`wipe` or `block`), frame (`outline`, `none`, `shadow`, or `glow`), aspect ratio, depth, a row trajectory or active-syllable effect curve, presets such as neutral/bounce/slide/spin/zoom, editable X/Y/Z/rotation points, phase, duration, anchor, repeat mode, and timed colour/highlight/offset events.
 
 Trajectory phases are normalized from 0 to 1. A row trajectory is stretched across the row's visible time. Duration and repeat are most significant for an active-syllable effect. On imported diagonal KFN layouts, the dedicated X/Y motion profile follows KaraJoy's diagonal movement; you can switch back to a normal curve in the designer.

@@ -116,6 +116,7 @@ function validate(k) {
           "media-effects-v1",
           "media-transitions-v2",
           "kfn-motion-v2",
+          "kfn-separated-pairs-v1",
           "milkdrop-v1",
           "text-particles-v1",
         ].includes(f),
@@ -249,6 +250,13 @@ function validate(k) {
       )
         throw Error("Missing text-effects-v1 feature");
       require("./text-effects.js").validate(l);
+    }
+    if (l.type === "lyrics" && l.kfnLayout === "voicePairSeparated") {
+      if (!m.requiredFeatures.includes("kfn-separated-pairs-v1") ||
+          !Array.isArray(l.lines) || l.lines.length < 4 || l.lines.length % 2 ||
+          !num(l.fontSize) || l.fontSize <= 0 ||
+          !num(l.y) || m.extensions?.source?.format !== "KFN")
+        throw Error("Invalid kfn-separated-pairs-v1 lyric style");
     }
     if (l.type === "lyrics" && ["fall", "perspectiveTravel"].includes(l.kfnLayout)) {
       if (!m.requiredFeatures.includes("kfn-motion-v2") ||

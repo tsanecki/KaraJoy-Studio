@@ -1,57 +1,77 @@
-// Synchronize text rendering from the pinned player, retaining Studio's background and guides.
+// Synchronize the pinned player scene renderer and KJ/KFN implementation.
 // Usage: node scripts/sync-player.cjs [path/to/KaraJoy]
-const fs=require('node:fs/promises'),path=require('node:path'),{createHash}=require('node:crypto'),vm=require('node:vm');
-const hashes=require('./player-sha.json'),pins=require('./player-text-pins.json');
-const root=path.join(__dirname,'../src/upstream'),local=process.argv[2];
-const modules=['timeline.js','text-effects.js','text-particles.js','cdg.js','pagination.js','sprite.js','lyric-guides.js','instrumental-breaks.js','media-effects.js','milkdrop.js','milkdrop-render.js'];
-const nodeFiles=['kar.cjs','midi-audio.cjs','kj.cjs','zip.cjs','import.cjs','video.cjs','kfn-effects.cjs','kfn-media.cjs','kfn-metadata.cjs','kfn-milkdrop.cjs','kfn-sprites.cjs'];
-const sha256=s=>createHash('sha256').update(s).digest('hex');
-const blob=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
-async function read(name,commit,expected,{retained=false,fragmentOnly=false}={}){
- let b;
- if(local){
-  b=await fs.readFile(retained?path.join(root,name):path.join(local,'src',name));
-  if(blob(b)!==expected)b=Buffer.from(b.toString('utf8').replace(/\r\n/g,'\n'));
- }else{
-  const r=await fetch(`https://raw.githubusercontent.com/tsanecki/KaraJoy/${commit}/src/${name}`,{signal:AbortSignal.timeout(20000)});
-  if(!r.ok)throw Error(`${name}: HTTP ${r.status}`);
-  b=Buffer.from(await r.arrayBuffer());
- }
- if(blob(b)!==expected&&!(local&&fragmentOnly))throw Error(`${name}: hash mismatch; use revision ${commit}`);
- return b.toString('utf8');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const vm = require('node:vm');
+const { createHash } = require('node:crypto');
+const hashes = require('./player-sha.json');
+const pins = require('./player-text-pins.json');
+
+const src = path.join(__dirname, '../src');
+const upstream = path.join(src, 'upstream');
+const local = process.argv[2];
+const browserModules = ['timeline.js', 'text-effects.js', 'text-particles.js', 'cdg.js',
+  'pagination.js', 'sprite.js', 'lyric-guides.js', 'instrumental-breaks.js',
+  'media-effects.js', 'milkdrop.js', 'milkdrop-render.js'];
+const codecModules = ['kj.cjs', 'zip.cjs', 'import.cjs', 'video.cjs', 'kfn-effects.cjs',
+  'kfn-media.cjs', 'kfn-metadata.cjs', 'kfn-milkdrop.cjs', 'kfn-sprites.cjs', 'kar.cjs', 'midi-audio.cjs'];
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+const blob = (bytes) => createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+const destination = (name) => path.join(src, pins.visualModules[name] || 'upstream/' + name);
+
+async function read(name) {
+  const bundled = pins.bundledModules.includes(name);
+  let bytes;
+  // Bundled modules can include player changes pending in the workspace.
+  if (bundled || local) {
+    bytes = await fs.readFile(bundled ? destination(name) : path.join(local, 'src', name));
+    if (blob(bytes) !== hashes[name]) bytes = Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'));
+  } else {
+    const url = `https://raw.githubusercontent.com/tsanecki/KaraJoy/${pins.commit}/src/${name}`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    if (!response.ok) throw Error(`${name}: HTTP ${response.status}`);
+    bytes = Buffer.from(await response.arrayBuffer());
+  }
+  if (blob(bytes) !== hashes[name]) throw Error(`${name}: hash mismatch for the pinned player source`);
+  return bytes.toString('utf8');
 }
-function splitRenderer(r){
- const a=r.indexOf('function text('),b=r.indexOf('function videoFrame(',a),c=r.indexOf('function fmt(',b);
- if(a<0||b<a||c<b||!r.slice(b,c).includes('function render('))throw Error('Nieznana struktura renderera.');
- return [r.slice(a,b),r.slice(b,c)];
+
+async function readSceneRenderer() {
+  let fragment;
+  if (local) {
+    const renderer = (await fs.readFile(path.join(local, 'src/renderer.js'), 'utf8')).replace(/\r\n/g, '\n');
+    const start = renderer.indexOf('function text(');
+    const end = renderer.indexOf('function fmt(', start);
+    if (start >= 0 && end > start) fragment = renderer.slice(start, end);
+  } else {
+    fragment = await fs.readFile(path.join(upstream, 'render-functions.txt'), 'utf8');
+  }
+  if (!fragment || sha256(fragment) !== pins.renderFragmentSha256)
+    throw Error('renderer.js: scene renderer fragment mismatch');
+  return fragment;
 }
-(async()=>{
- const pairs=await Promise.all([...modules,...nodeFiles].map(async n=>{
-  const retained=pins.retainedModules.includes(n);
-  const c=await read(n,retained?pins.baseCommit:pins.textCommit,n==='import.cjs'?pins.sourceImportBlob:hashes[n],{retained});
-  return [n,c];
- }));
- const map=new Map(pairs);
- const r=await read('renderer.js',pins.textCommit,hashes['renderer.js'],{fragmentOnly:true});
- // A local player may already include later background fixes. Verify its text function only.
- const [text]=splitRenderer(r);
- if(sha256(text)!==pins.textFragmentSha256)throw Error('renderer.js: text fragment mismatch');
- let tail;
- if(local){
-  const existing=await fs.readFile(path.join(root,'render-functions.txt'),'utf8');
-  tail=existing.slice(existing.indexOf('function videoFrame('));
- }else{
-  const base=await read('renderer.js',pins.baseCommit,pins.baseRendererBlob);
-  [,tail]=splitRenderer(base);
- }
- if(sha256(tail)!==pins.baseRenderTailSha256)throw Error('Studio renderer tail mismatch; restore pinned render-functions.txt');
- const fragment=text+tail,adapter=await fs.readFile(path.join(__dirname,'renderer-adapter.txt'),'utf8');
- const code=modules.map(n=>map.get(n)).join('\n;\n')+'\n;\n'+adapter.replace('/* PLAYER_RENDER_FUNCTIONS */',()=>fragment);
- new vm.Script(code,{filename:'browser.js'});
- await fs.mkdir(root,{recursive:true});
- for(const [n,c] of pairs)await fs.writeFile(path.join(root,n),c);
- await fs.writeFile(path.join(root,'render-functions.txt'),fragment);
- await fs.writeFile(path.join(root,'browser.js'),code);
- await fs.writeFile(path.join(root,'revision.json'),JSON.stringify({commit:pins.textCommit,baseCommit:pins.baseCommit,source:'https://github.com/tsanecki/KaraJoy',renderFragment:{length:fragment.length,sha256:sha256(fragment)},textFragmentSha256:sha256(text),baseRenderTailSha256:sha256(tail),note:'Text function from current player; original Studio media/background rendering and guides retained. KFN importer synchronized with player.'})+'\n');
- console.log('KaraJoy text core installed.');
-})().catch(e=>{console.error(e.message);process.exitCode=1;});
+
+async function sync() {
+  // Only shared scene code is bundled. Playback injects its automatic word effects outside the scene renderer.
+  const modules = [...browserModules, ...codecModules, ...Object.keys(pins.visualModules)];
+  const sources = new Map(await Promise.all(modules.map(async (name) => [name, await read(name)])));
+  const fragment = await readSceneRenderer();
+
+  const adapter = await fs.readFile(path.join(__dirname, 'renderer-adapter.txt'), 'utf8');
+  const bundle = browserModules.map((name) => sources.get(name)).join('\n;\n') +
+    '\n;\n' + adapter.replace('/* PLAYER_RENDER_FUNCTIONS */', () => fragment);
+  new vm.Script(bundle, { filename: 'browser.js' });
+
+  await fs.mkdir(upstream, { recursive: true });
+  for (const [name, text] of sources) await fs.writeFile(destination(name), text);
+  await fs.writeFile(path.join(upstream, 'render-functions.txt'), fragment);
+  await fs.writeFile(path.join(upstream, 'browser.js'), bundle);
+  await fs.writeFile(path.join(upstream, 'revision.json'), JSON.stringify({
+    commit: pins.commit,
+    source: 'https://github.com/tsanecki/KaraJoy',
+    renderFragment: { length: fragment.length, sha256: pins.renderFragmentSha256 },
+  }) + '\n');
+  console.log('KaraJoy scene renderer and codecs synchronized.');
+}
+
+sync().catch((error) => { console.error(error.message); process.exitCode = 1; });

@@ -34,3 +34,6 @@ footer #dirty,#updates-open{flex-shrink:0}
 #updates-dialog label{display:flex;align-items:center;gap:8px;color:var(--text)}
 #updates-arm{width:auto;accent-color:var(--accent)}
 #updates-dialog .buttonrow{justify-content:flex-end;margin-top:18px}
+.preview-effects { margin-top: 6px; }
+.preview-effects summary { cursor: pointer; color: var(--muted); }
+.preview-effect-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 12px; }

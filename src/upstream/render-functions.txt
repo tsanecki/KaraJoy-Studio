@@ -1,4 +1,4 @@
-function text(layer, t) {
+function text(layer, t, decorateRow) {
   const l = TextEffects.style(layer, t),
     nominal = l.fontSize || 56;
   const fallback =
@@ -17,7 +17,7 @@ function text(layer, t) {
   const imported = song.manifest.extensions?.source?.format === "KFN";
   const layout =
     imported &&
-    ["scroll", "voice", "voicePair", "caption", "diagonal", "perspective",
+    ["scroll", "voice", "voicePair", "voicePairSeparated", "caption", "diagonal", "perspective",
       "fall", "perspectiveTravel"].includes(
       l.kfnLayout,
     )
@@ -37,20 +37,23 @@ function text(layer, t) {
   const countdown = showStart
     ? LyricGuides.nextRow(active, t, l.lookAhead)
     : null;
-  const singingRow = showBall
-    ? active.find(({ row }) => LyricGuides.activeSegment(row, t))?.row
-    : null;
+  let ballDrawn = false;
   const studioTravel = layout === "fall" || layout === "perspectiveTravel";
   // Studio stores the glyph aspect as height/width for the measured
   // travel presets; native KJ continues to use its horizontal multiplier.
   const aspect = studioTravel
       ? 1 / (l.aspectRatio ?? 1)
       : (l.aspectRatio ?? 1) *
-        (!layout ? 1 : layout === "diagonal" ? 0.65 : layout === "scroll" ? 0.9 : 0.7),
+        (!layout || layout === "voicePairSeparated" ? 1 :
+          layout === "diagonal" ? 0.65 : layout === "scroll" ? 0.9 : 0.7),
     depth = TextEffects.project(l.depth ?? 0);
   ctx.translate(l.offsetX ?? 0, l.offsetY ?? 0);
   for (let n = 0; n < active.length; n++) {
     const { row: r, slot, slots, preview } = active[n];
+    const decorateSyllable =
+      !preview && l.particles == null && r.particles == null
+        ? decorateRow?.(r)
+        : null;
     ctx.font = font(nominal);
     const natural = r.segments.reduce(
       (a, p) => a + ctx.measureText(p.text).width,
@@ -85,6 +88,7 @@ function text(layer, t) {
           ? canvas.width * 0.42
           : 0) + (layout === "diagonal" ? appearance.x : 0);
     let x = l.alignment === "left" ? 0 : l.alignment === "right" ? -w : -w / 2;
+    const rowStartX = x;
     const y = layout
       ? appearance.y
       : (movingOffsets ? movingOffsets[n] : slot - (slots - 1) / 2) *
@@ -97,7 +101,6 @@ function text(layer, t) {
       ctx.rotate((m.rotation * Math.PI) / 180);
       ctx.scale(aspect * depth * m.scale, depth * m.scale);
       ctx.globalAlpha *= appearance.opacity;
-      const singing = singingRow === r ? LyricGuides.activeSegment(r, t) : null;
       if (countdown === r)
         LyricGuides.drawStart(
           ctx,
@@ -116,7 +119,6 @@ function text(layer, t) {
                 : TextEffects.highlight(mode, p, t),
           a = Timeline.state(p, t),
           e = TextEffects.lyricTransform(l, r, p, t);
-        const ball = p === singing ? LyricGuides.ball(p, t, width, size) : null;
         // Escape zoom uses the stage centre as its projection origin.
         // Convert the screen-space displacement back into the row's local axes;
         // the guide below remains outside this syllable-only transformation.
@@ -234,17 +236,30 @@ function text(layer, t) {
               size,
               paintSyllable,
             );
-          else paintSyllable();
+          else {
+            paintSyllable();
+            if (particles == null) decorateSyllable?.(ctx, p, t, size);
+          }
         } finally {
           ctx.restore();
         }
-        if (ball)
+        x += width;
+      }
+      if (showBall && !ballDrawn) {
+        const ball = LyricGuides.rowBall(
+          r, t, size, (s) => ctx.measureText(s).width, prefs.ballHit,
+        );
+        if (ball) {
+          const a = Timeline.state(ball.segment, t);
           LyricGuides.drawBall(ctx, {
             ...ball,
-            x: x + a.x + ball.x,
+            style: prefs.ballStyle || "classic",
+            time: t,
+            x: rowStartX + a.x + ball.x,
             y: a.y + ball.y,
           });
-        x += width;
+          ballDrawn = true;
+        }
       }
     } finally {
       ctx.restore();
@@ -252,11 +267,244 @@ function text(layer, t) {
   }
   return visible;
 }
-function videoFrame(l,m,t,w,h,playing,rate){if(!m||m.readyState<1)return;const duration=m.duration;let target=Math.max(0,(t-(l.start||0))/1000+(l.sourceOffset||0));if(Number.isFinite(duration)&&duration>0&&target>=duration){if(l.loop)target%=duration;else{m.pause();if(!l.holdLastFrame)return;target=Math.max(0,duration-.04);playing=false}}if(m.playbackRate!==rate)m.playbackRate=rate;if(!m.seeking&&Math.abs(m.currentTime-target)>(playing?.25:.035))m.currentTime=target;if(playing&&m.paused&&!m._starting){m._starting=true;m.play().catch(e=>status('Wideo: '+e.message)).finally(()=>m._starting=false)}else if(!playing&&!m.paused)m.pause();if(m.readyState<2)return;if(l.fit==='contain'&&m.videoWidth&&m.videoHeight){const ratio=Math.min(w/m.videoWidth,h/m.videoHeight);w=m.videoWidth*ratio;h=m.videoHeight*ratio}if(l.mediaEffects)drawTinted(m,-w/2,-h/2,w,h,MediaEffects.state(l,t).tint);else ctx.drawImage(m,-w/2,-h/2,w,h)}
+function videoFrame(l, m, t, w, h, playing, rate) {
+  if (!m || m.readyState < 1) return;
+  const duration = m.duration;
+  let target = Math.max(0, (t - (l.start || 0)) / 1000 + (l.sourceOffset || 0));
+  if (Number.isFinite(duration) && duration > 0 && target >= duration) {
+    if (l.loop) target %= duration;
+    else {
+      m.pause();
+      if (!l.holdLastFrame) return;
+      target = Math.max(0, duration - 0.04);
+      playing = false;
+    }
+  }
+  if (m.playbackRate !== rate) m.playbackRate = rate;
+  if (!m.seeking && Math.abs(m.currentTime - target) > (playing ? 0.25 : 0.035))
+    m.currentTime = target;
+  if (playing && m.paused && !m._starting) {
+    m._starting = true;
+    m.play()
+      .catch((e) => status("Wideo: " + e.message))
+      .finally(() => (m._starting = false));
+  } else if (!playing && !m.paused) m.pause();
+  if (m.readyState < 2) return;
+  if (l.fit === "contain" && m.videoWidth && m.videoHeight) {
+    const ratio = Math.min(w / m.videoWidth, h / m.videoHeight);
+    w = m.videoWidth * ratio;
+    h = m.videoHeight * ratio;
+  }
+  if (l.mediaEffects)
+    drawTinted(m, -w / 2, -h / 2, w, h, MediaEffects.state(l, t).tint);
+  else ctx.drawImage(m, -w / 2, -h / 2, w, h);
+}
 // One reusable bounded scratch canvas. For static images reuse the last tinted frame.
-let tintSurface=null,tintCache=null,blendSurface=null,tintErrors=new WeakSet();
-function drawTinted(m,x,y,w,h,tint,target=ctx){if(!tint||tint.slice(0,7).toUpperCase()==='#FFFFFF'||tintErrors.has(m)){target.drawImage(m,x,y,w,h);return;}const ratio=Math.min(1,1024/Math.max(w,h)),sw=Math.max(1,Math.round(w*ratio)),sh=Math.max(1,Math.round(h*ratio));try{if(!tintSurface)tintSurface=document.createElement('canvas');const cacheable=!!m.naturalWidth;if(!cacheable||!tintCache||tintCache.m!==m||tintCache.tint!==tint||tintSurface.width!==sw||tintSurface.height!==sh){tintSurface.width=sw;tintSurface.height=sh;const c=tintSurface.getContext('2d',{willReadFrequently:true});c.drawImage(m,0,0,sw,sh);const data=c.getImageData(0,0,sw,sh);MediaEffects.tintPixels(data.data,tint);c.putImageData(data,0,0);tintCache=cacheable?{m,tint}:null;}target.drawImage(tintSurface,x,y,w,h);}catch(e){tintCache=null;tintErrors.add(m);status('Nie można zabarwić multimediów: '+e.message);target.drawImage(m,x,y,w,h);}}
-function drawMediaImages(l,t,w,h,profile){ctx.beginPath();ctx.rect(-w/2,-h/2,w,h);ctx.clip();const draw=(f,target)=>{const m=media.get('asset:'+f.asset);if(!m?.complete||!m.naturalWidth)return;const q=l.fit==='contain'?Math.min(w/m.naturalWidth,h/m.naturalHeight):1,iw=l.fit==='contain'?m.naturalWidth*q:w,ih=l.fit==='contain'?m.naturalHeight*q:h;target.save();target.globalAlpha*=f.opacity;drawTinted(m,-iw/2+f.x*w,-ih/2+f.y*h,iw,ih,profile.tint,target);target.restore();};if(profile.frames.length===2&&profile.frames.every(f=>!f.x&&!f.y)){// Crossfade weighted premultiplied images in isolation, then composite the layer once.
- const ratio=Math.min(1,2048/Math.max(w,h)),bw=Math.max(1,Math.round(w*ratio)),bh=Math.max(1,Math.round(h*ratio));if(!blendSurface)blendSurface=document.createElement('canvas');if(blendSurface.width!==bw)blendSurface.width=bw;if(blendSurface.height!==bh)blendSurface.height=bh;const c=blendSurface.getContext('2d');c.save();c.clearRect(0,0,bw,bh);c.translate(bw/2,bh/2);c.scale(bw/w,bh/h);c.globalCompositeOperation='lighter';for(const f of profile.frames)draw(f,c);c.restore();ctx.drawImage(blendSurface,-w/2,-h/2,w,h);
- }else for(const f of profile.frames)draw(f,ctx);}
-function render(t,playing,rate){const s=song?.scene;ctx.fillStyle=s?.background||'#10182c';ctx.fillRect(0,0,canvas.width,canvas.height);if(!s){ctx.fillStyle='#55dfc1';ctx.font='bold 80px sans-serif';ctx.textAlign='center';ctx.fillText('KaraJoy',canvas.width/2,canvas.height/2);ctx.textAlign='start';return false}if(typeof songVisuals!=='undefined')songVisuals?.draw(ctx,t);let visibleLyrics=false;for(const l of s.layers){if(t<(l.start??0)||t>(l.end??Infinity)){if(l.type==='video')media.get(l.id)?.pause();continue;}const p=Timeline.state(l,t);ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rotation*Math.PI/180);ctx.scale(p.scaleX,p.scaleY);ctx.globalAlpha=Math.max(0,Math.min(1,p.opacity));const w=l.width||s.width,h=l.height||s.height,m=media.get(l.id),profile=l.mediaEffects?MediaEffects.state(l,t):null;if(profile){ctx.globalCompositeOperation=profile.blend;ctx.translate(profile.offsetX,profile.offsetY);}if(l.type==='lyrics'){if(text(l,t))visibleLyrics=true;}else if(l.type==='solid'){ctx.fillStyle=profile?.fill||l.fill||'#000';ctx.fillRect(-w/2,-h/2,w,h)}else if(l.type==='text'){ctx.font=`bold ${l.fontSize||56}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=l.fill||'#fff';ctx.fillText(l.text||'',0,0)}else if(l.type==='image'&&profile)drawMediaImages(l,t,w,h,profile);else if(l.type==='image'&&m?.complete&&m.naturalWidth){const q=l.fit==='contain'?Math.min(w/m.naturalWidth,h/m.naturalHeight):1,iw=l.fit==='contain'?m.naturalWidth*q:w,ih=l.fit==='contain'?m.naturalHeight*q:h;ctx.drawImage(m,-iw/2,-ih/2,iw,ih)}else if(l.type==='sprite'&&m){const a=Sprite.state(l,t),iw=m.naturalWidth||m.width,ih=m.naturalHeight||m.height;if(a.visible&&iw&&ih&&(m.complete===undefined||m.complete)){ctx.translate(a.x,a.y);ctx.rotate(a.rotation*Math.PI/180);ctx.scale(a.scaleX,a.scaleY);ctx.globalAlpha*=a.opacity;const sw=l.width??iw,sh=l.height??ih;ctx.drawImage(m,-sw/2,-sh/2,sw,sh)}}else if(l.type==='visualization')MilkDropRender.draw(ctx,l,t,w,h,m,visualAudio,playing);else if(l.type==='video')videoFrame(l,m,t,w,h,playing,rate);else if(l.type==='cdg'&&m){m.decoder.advance(t-(l.start||0));m.canvas.getContext('2d').putImageData(new ImageData(m.decoder.rgba(),288,192),0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(m.canvas,-w/2,-h/2,w,h)}ctx.restore()}return visibleLyrics;}
+let tintSurface = null,
+  tintCache = null,
+  blendSurface = null,
+  tintErrors = new WeakSet();
+function drawTinted(m, x, y, w, h, tint, target = ctx) {
+  if (
+    !tint ||
+    tint.slice(0, 7).toUpperCase() === "#FFFFFF" ||
+    tintErrors.has(m)
+  ) {
+    target.drawImage(m, x, y, w, h);
+    return;
+  }
+  const ratio = Math.min(1, 1024 / Math.max(w, h)),
+    sw = Math.max(1, Math.round(w * ratio)),
+    sh = Math.max(1, Math.round(h * ratio));
+  try {
+    if (!tintSurface) tintSurface = document.createElement("canvas");
+    const cacheable = !!m.naturalWidth;
+    if (
+      !cacheable ||
+      !tintCache ||
+      tintCache.m !== m ||
+      tintCache.tint !== tint ||
+      tintSurface.width !== sw ||
+      tintSurface.height !== sh
+    ) {
+      tintSurface.width = sw;
+      tintSurface.height = sh;
+      const c = tintSurface.getContext("2d", { willReadFrequently: true });
+      c.drawImage(m, 0, 0, sw, sh);
+      const data = c.getImageData(0, 0, sw, sh);
+      MediaEffects.tintPixels(data.data, tint);
+      c.putImageData(data, 0, 0);
+      tintCache = cacheable ? { m, tint } : null;
+    }
+    target.drawImage(tintSurface, x, y, w, h);
+  } catch (e) {
+    tintCache = null;
+    tintErrors.add(m);
+    status("Nie można zabarwić multimediów: " + e.message);
+    target.drawImage(m, x, y, w, h);
+  }
+}
+function drawMediaImages(l, t, w, h, profile) {
+  ctx.beginPath();
+  ctx.rect(-w / 2, -h / 2, w, h);
+  ctx.clip();
+  const draw = (f, target) => {
+    const m = media.get("asset:" + f.asset);
+    if (!m?.complete || !m.naturalWidth) return;
+    const q =
+        l.fit === "contain"
+          ? Math.min(w / m.naturalWidth, h / m.naturalHeight)
+          : 1,
+      scale = f.scale ?? 1,
+      iw = (l.fit === "contain" ? m.naturalWidth * q : w) * scale,
+      ih = (l.fit === "contain" ? m.naturalHeight * q : h) * scale;
+    target.save();
+    target.globalAlpha *= f.opacity;
+    drawTinted(
+      m,
+      -iw / 2 + f.x * w,
+      -ih / 2 + f.y * h,
+      iw,
+      ih,
+      profile.tint,
+      target,
+    );
+    target.restore();
+  };
+  if (
+    profile.frames.length === 2 &&
+    profile.frames.every((f) => !f.x && !f.y)
+  ) {
+    // Crossfade weighted premultiplied images in isolation, then composite the layer once.
+    const ratio = Math.min(1, 2048 / Math.max(w, h)),
+      bw = Math.max(1, Math.round(w * ratio)),
+      bh = Math.max(1, Math.round(h * ratio));
+    if (!blendSurface) blendSurface = document.createElement("canvas");
+    if (blendSurface.width !== bw) blendSurface.width = bw;
+    if (blendSurface.height !== bh) blendSurface.height = bh;
+    const c = blendSurface.getContext("2d");
+    c.save();
+    c.clearRect(0, 0, bw, bh);
+    c.translate(bw / 2, bh / 2);
+    c.scale(bw / w, bh / h);
+    c.globalCompositeOperation = "lighter";
+    for (const f of profile.frames) draw(f, c);
+    c.restore();
+    ctx.drawImage(blendSurface, -w / 2, -h / 2, w, h);
+  } else for (const f of profile.frames) draw(f, ctx);
+}
+function render(t, playing, rate, decorateRow) {
+  ctx.resetTransform?.();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  const s = song?.scene,
+    visuals = typeof songVisuals === "undefined" ? null : songVisuals;
+  ctx.fillStyle = visuals?.ignoresFileBackground?.()
+    ? "#000000"
+    : s?.background || "#10182c";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (!s) {
+    ctx.fillStyle = "#55dfc1";
+    ctx.font = "bold 80px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("KaraJoy", canvas.width / 2, canvas.height / 2);
+    ctx.textAlign = "start";
+    return false;
+  }
+  if (visuals) {
+    ctx.save();
+    try {
+      visuals.draw?.(ctx, t);
+    } catch (error) {
+      if (typeof StageDiagnostics !== "undefined")
+        StageDiagnostics.error("background", error);
+      if (typeof status === "function")
+        status("Wizualizacja: " + error.message);
+    } finally {
+      ctx.restore();
+    }
+  }
+  let visibleLyrics = false;
+  for (const l of s.layers) {
+    if (visuals?.hideLayer?.(l)) {
+      if (l.type === "video") media.get(l.id)?.pause();
+      continue;
+    }
+    if (t < (l.start ?? 0) || t > (l.end ?? Infinity)) {
+      if (l.type === "video") media.get(l.id)?.pause();
+      continue;
+    }
+    const p = Timeline.state(l, t);
+    ctx.save();
+    try {
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.rotation * Math.PI) / 180);
+      ctx.scale(p.scaleX, p.scaleY);
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.opacity));
+      const w = l.width || s.width,
+        h = l.height || s.height,
+        m = media.get(l.id),
+        profile = l.mediaEffects ? MediaEffects.state(l, t) : null;
+      if (profile) {
+        ctx.globalCompositeOperation = profile.blend;
+        ctx.translate(profile.offsetX, profile.offsetY);
+      }
+      if (l.type === "lyrics") {
+        if (text(l, t, decorateRow)) visibleLyrics = true;
+      } else if (l.type === "solid") {
+        ctx.fillStyle = profile?.fill || l.fill || "#000";
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+      } else if (l.type === "text") {
+        ctx.font = `bold ${l.fontSize || 56}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = l.fill || "#fff";
+        ctx.fillText(l.text || "", 0, 0);
+      } else if (l.type === "image" && profile)
+        drawMediaImages(l, t, w, h, profile);
+      else if (l.type === "image" && m?.complete && m.naturalWidth) {
+        const q =
+            l.fit === "contain"
+              ? Math.min(w / m.naturalWidth, h / m.naturalHeight)
+              : 1,
+          iw = l.fit === "contain" ? m.naturalWidth * q : w,
+          ih = l.fit === "contain" ? m.naturalHeight * q : h;
+        ctx.drawImage(m, -iw / 2, -ih / 2, iw, ih);
+      } else if (l.type === "sprite" && m) {
+        const a = Sprite.state(l, t),
+          iw = m.naturalWidth || m.width,
+          ih = m.naturalHeight || m.height;
+        if (a.visible && iw && ih && (m.complete === undefined || m.complete)) {
+          ctx.translate(a.x, a.y);
+          ctx.rotate((a.rotation * Math.PI) / 180);
+          ctx.scale(a.scaleX, a.scaleY);
+          ctx.globalAlpha *= a.opacity;
+          const sw = l.width ?? iw,
+            sh = l.height ?? ih;
+          ctx.drawImage(m, -sw / 2, -sh / 2, sw, sh);
+        }
+      } else if (l.type === "visualization")
+        MilkDropRender.draw(ctx, l, t, w, h, m, visualAudio, playing);
+      else if (l.type === "video") videoFrame(l, m, t, w, h, playing, rate);
+      else if (l.type === "cdg" && m) {
+        m.decoder.advance(t - (l.start || 0));
+        m.canvas
+          .getContext("2d")
+          .putImageData(new ImageData(m.decoder.rgba(), 288, 192), 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(m.canvas, -w / 2, -h / 2, w, h);
+      }
+    } catch (error) {
+      if (typeof StageDiagnostics !== "undefined")
+        StageDiagnostics.error("layer:" + l.type, error);
+      if (typeof status === "function")
+        status("Renderowanie warstwy " + l.id + ": " + error.message);
+    } finally {
+      ctx.restore();
+    }
+  }
+  return visibleLyrics;
+}
+// Hold the real stage renderer in a lexical binding; settings scripts
+// must never be able to redirect the playback loop by declaring render().
+const renderStage = render;
