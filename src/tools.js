@@ -57,7 +57,31 @@ function englishSyllables(word){
  }
  return cut(boundaries);
 }
-function splitText(line,mode='syllables'){if(line.includes('|'))return line.split('|').filter(Boolean);if(mode==='words')return line.match(/\s*\S+\s*/gu)||[];let parts=[];const en=mode==='syllables-en';const tokens=en?/\p{L}+(?:['’]\p{L}+)*|[^\p{L}]+/gu:/\p{L}+|[^\p{L}]+/gu;for(const m of line.matchAll(tokens)){const s=m[0];if(/^\p{L}/u.test(s))parts.push(...(en?englishSyllables(s):syllables(s)));else if(parts.length)parts[parts.length-1]+=s;else parts.push(s);}return parts;}
+function splitText(line, mode='syllables', joinSingleLetters=false) {
+  if (line.includes('|')) return line.split('|').filter(Boolean);
+  if (mode === 'words') return line.match(/\s*\S+\s*/gu) || [];
+
+  const parts = [];
+  const en = mode === 'syllables-en';
+  const tokens = en ? /\p{L}+(?:['’]\p{L}+)*|[^\p{L}]+/gu : /\p{L}+|[^\p{L}]+/gu;
+  let joinNext = false;
+  for (const match of line.matchAll(tokens)) {
+    const token = match[0];
+    if (!/^\p{L}/u.test(token)) {
+      if (parts.length) parts[parts.length - 1] += token;
+      else parts.push(token);
+      // Preserve the exact space, but never join across punctuation or a line break.
+      joinNext = joinNext && /^[^\S\r\n\u2028\u2029]+$/u.test(token);
+      continue;
+    }
+    const pieces = en ? englishSyllables(token) : syllables(token);
+    if (joinNext) parts[parts.length - 1] += pieces.shift();
+    parts.push(...pieces);
+    // Check the whole word, not its final syllable (e.g. the "a" in "idea").
+    joinNext = joinSingleLetters && /^\p{L}$/u.test(token);
+  }
+  return parts;
+}
 function row(text,start,end,mode='syllables'){const parts=splitText(text,mode);return {start,end,segments:parts.map((text,i)=>({text,start:Math.round(start+(end-start)*i/parts.length),end:Math.round(start+(end-start)*(i+1)/parts.length)}))};}
 function stamp(s){const p=s.replace(',','.').split(':').map(Number);return Math.round(p.reduce((a,b)=>a*60+b,0)*1000);}
 function parseLrc(raw,mode='syllables'){let entries=[],offset=0;for(const line of raw.replace(/^\uFEFF/,'').split(/\r?\n/)){const off=line.match(/^\[offset:([+-]?\d+)\]/i);if(off){offset=Number(off[1]);continue;}const times=[...line.matchAll(/\[(\d{1,3}:\d{2}(?:\.\d{1,3})?)\]/g)];const text=line.replace(/\[\d{1,3}:\d{2}(?:\.\d{1,3})?\]/g,'');if(text.trim())for(const t of times)entries.push({start:stamp(t[1]),text});}entries=entries.map(x=>({...x,start:Math.max(0,x.start+offset)})).sort((a,b)=>a.start-b.start);return entries.map((x,i)=>row(x.text,x.start,Math.max(x.start,entries[i+1]?.start??x.start+2000),mode));}

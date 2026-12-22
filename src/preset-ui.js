@@ -22,19 +22,19 @@ globalThis.PresetUI=(()=>{
         for(let i=0;i<bytes.length;i++)bytes[i]=128+beat*(82*Math.sin(i*.027+now*.01)+24*Math.cos(i*.28));
       }
       preview.render({audioLevels});
-      info.textContent=live?'Podgląd reaguje na odtwarzany utwór.':'Podgląd z rytmem demonstracyjnym.';
-      $('presetPlay').textContent=audio.paused?'Odtwórz utwór':'Pauza';
+      info.textContent=live?uiText('Podgląd reaguje na odtwarzany utwór.'):uiText('Podgląd z rytmem demonstracyjnym.');
+      $('presetPlay').textContent=audio.paused?uiText('Odtwórz utwór'):uiText('Pauza');
     }catch(error){
       failed=true;
-      info.textContent='Podgląd WebGL 2 niedostępny. Nadal możesz osadzić preset.';
+      info.textContent=uiText('Podgląd WebGL 2 niedostępny. Nadal możesz osadzić preset.');
     }
   }
   function choose(){
     failed=false;
     $('presetApply').disabled=!list.value;
-    $('presetName').textContent=list.value||'Nie znaleziono presetów';
+    $('presetName').textContent=list.value||uiText('Nie znaleziono presetów');
     canvas.hidden=!list.value;
-    if(!list.value)info.textContent='Zmień wyszukiwaną frazę.';
+    if(!list.value)info.textContent=uiText('Zmień wyszukiwaną frazę.');
   }
   function filter(preferred){
     const query=search.value.trim().toLowerCase();
@@ -48,13 +48,13 @@ globalThis.PresetUI=(()=>{
     if(!project || working || drag || stageDrag)return;
     stopTap();
     if(!layer && project.scene.layers.filter(l=>l.type==='visualization').length>=4){
-      status('Maksymalnie 4 wizualizacje. Wybierz istniejącą warstwę, aby zmienić preset.');
+      status(uiText('Maksymalnie 4 wizualizacje. Wybierz istniejącą warstwę, aby zmienić preset.'));
       return;
     }
     target=layer?.id??null;
     const asset=project.manifest.assets.find(a=>a.id===layer?.visualization.presetAsset);
-    $('presetHeading').textContent=layer?'Zmień preset początkowy':'Dodaj wizualizację';
-    $('presetApply').textContent=layer?'Zmień preset':'Dodaj warstwę';
+    $('presetHeading').textContent=layer?uiText('Zmień preset początkowy'):uiText('Dodaj wizualizację');
+    $('presetApply').textContent=layer?uiText('Zmień preset'):uiText('Dodaj warstwę');
     $('presetPlay').disabled=!trackId;
     search.value='';
     filter(asset?.name?.replace(/\.milk$/i,'')||list.value);
@@ -79,24 +79,24 @@ globalThis.PresetUI=(()=>{
         selected=layer.id;
         selection=null;
         multi.clear();
-        status('Osadzono '+resource.name+' • Zapisz projekt, aby zachować zmiany.');
+        status(uiText('Osadzono ')+resource.name+uiText(' • Zapisz projekt, aby zachować zmiany.'));
       });
     });
   }
   function inspect(host,layer){
     const asset=project.manifest.assets.find(a=>a.id===layer.visualization.presetAsset);
     const panel=el('div',undefined,'preset-panel');
-    panel.append(el('strong',asset?.name||'Brak presetu początkowego'),btn('Zmień preset…',()=>open(layer)));
+    panel.append(el('strong',asset?.name||uiText('Brak presetu początkowego')),btn(uiText('Zmień preset…'),()=>open(layer)));
     const blend=el('select');
-    blend.add(new Option('Zwykłe','source-over'));
-    blend.add(new Option('Addytywne','lighter'));
+    blend.add(new Option(uiText('Zwykłe'),'source-over'));
+    blend.add(new Option(uiText('Addytywne'),'lighter'));
     blend.value=layer.visualization.blend;
     blend.onchange=()=>change(()=>{layer.visualization.blend=blend.value;});
-    const label=el('label','Mieszanie');
+    const label=el('label',uiText('Mieszanie'));
     label.append(blend);
     panel.append(label);
     if(layer.visualization.events.some(e=>e.property==='preset'))
-      panel.append(el('small','Późniejsze zmiany presetu z osi czasu pozostaną zachowane.'));
+      panel.append(el('small',uiText('Późniejsze zmiany presetu z osi czasu pozostaną zachowane.')));
     host.append(panel);
   }
   $('addvisual').onclick=()=>open(null);

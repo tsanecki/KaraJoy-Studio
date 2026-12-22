@@ -21,13 +21,13 @@
 
   function toggle(panel, heading, side = false) {
     const button = document.createElement('button');
-    const name = heading.querySelector('h2')?.textContent || heading.textContent;
     button.type = 'button';
     button.className = 'panel-toggle';
     const update = () => {
       const closed = collapsed.has(panel);
-      button.textContent = closed ? '+' : '\u2212';
-      button.title = `${closed ? 'Rozwi\u0144' : 'Zwi\u0144'}: ${name}`;
+      button.textContent = closed ? '+' : '−';
+      const name = (heading.querySelector('h2') || heading).firstChild.textContent.trim();
+      button.title = `${closed ? uiText('Rozwiń') : uiText('Zwiń')}: ${name}`;
       button.setAttribute('aria-label', button.title);
       button.setAttribute('aria-expanded', String(!closed));
       panel.classList.toggle('panel-collapsed', closed);
@@ -41,6 +41,7 @@
     });
     // Do not let the editor's global shortcuts consume keyboard activation.
     button.addEventListener('keydown', e => e.stopPropagation());
+    window.addEventListener('studio-language', update);
     heading.append(button);
     update();
   }
@@ -61,8 +62,12 @@
     handle.tabIndex = 0;
     handle.setAttribute('role', 'separator');
     handle.setAttribute('aria-orientation', 'horizontal');
-    handle.setAttribute('aria-label', index === 1 ? 'Zmie\u0144 wysoko\u015b\u0107 podgl\u0105du i osi czasu' : 'Zmie\u0144 wysoko\u015b\u0107 dolnego panelu');
-    handle.title = 'Przeci\u0105gnij, aby zmieni\u0107 wysoko\u015b\u0107';
+    function translateHandle() {
+      handle.setAttribute('aria-label', index === 1 ? uiText('Zmień wysokość podglądu i osi czasu') : uiText('Zmień wysokość dolnego panelu'));
+      handle.title = uiText('Przeciągnij, aby zmienić wysokość');
+    }
+    translateHandle();
+    window.addEventListener('studio-language', translateHandle);
     let drag = null;
     const pair = () => {
       const panels = activePanels();
@@ -150,6 +155,7 @@
   observer.observe(center);
   for (const element of [stage.querySelector('.sectionhead'), stage.querySelector('.transport'), timeline.querySelector('.sectionhead'), lyrics.querySelector('.sectionhead'), lyrics.querySelector('.syncbar')]) observer.observe(element);
   new MutationObserver(layout).observe(effects, { attributes: true, attributeFilter: ['hidden'] });
+  window.addEventListener('studio-language', layout);
   stylesheet.addEventListener('load', layout);
   layout();
 })();

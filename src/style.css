@@ -37,3 +37,21 @@ footer #dirty,#updates-open{flex-shrink:0}
 .preview-effects { margin-top: 6px; }
 .preview-effects summary { cursor: pointer; color: var(--muted); }
 .preview-effect-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 12px; }
+
+/* Keep settings at the top right even when the toolbar wraps. */
+header{position:relative;padding-right:62px;flex-shrink:0}
+#settings-open{position:absolute;top:13px;right:16px;display:grid;place-items:center;padding:7px}
+#settings-open:hover,#settings-open:focus-visible{color:var(--accent)}
+#settings-dialog{width:min(360px,90vw)}
+#settings-heading{margin-top:0}
+#ui-language{width:100%}
+#settings-dialog .buttonrow{justify-content:flex-end;margin-top:18px}
+
+#pasteDialog .join-letters{flex-direction:row;align-items:center;gap:7px;margin:12px 0;color:var(--text)}
+#joinSingleLetters{width:auto;accent-color:var(--accent)}
+#pasteDialog .join-letters:has(:disabled){color:var(--muted)}
+
+.hex-color-control{display:flex;align-items:center;gap:6px;min-width:0;width:100%}
+.hex-color-control>input:first-child{flex:1;min-width:0;width:0}
+.hex-color-control>.hex-color-picker{flex:0 0 32px;width:32px;height:32px;padding:3px;cursor:pointer;border-radius:6px}
+.hex-color-picker:focus-visible{outline:2px solid #65baff;outline-offset:2px}
