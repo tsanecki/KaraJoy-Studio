@@ -10,7 +10,25 @@
   const right = main.querySelector('.right');
   const compact = 36;
   const gap = 8;
-  const weights = [1.3, 0.65, 1];
+  const storageKey = 'kj-studio-panel-weights-v1';
+  const weightsByMode = { lyrics: [1.3, 0.65, 1], effects: [0.8, 0.45, 1.7] };
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    for (const mode of Object.keys(weightsByMode)) {
+      const values = saved?.[mode];
+      if (Array.isArray(values) && values.length === 3 &&
+          values.every(value => Number.isFinite(value) && value > 0) &&
+          Number.isFinite(values.reduce((sum, value) => sum + value, 0))) {
+        weightsByMode[mode] = values;
+      }
+    }
+  } catch { /* The workspace remains usable without local storage. */ }
+  const activeMode = () => effects.hidden ? 'lyrics' : 'effects';
+  function rememberWeights() {
+    try { localStorage.setItem(storageKey, JSON.stringify(weightsByMode)); }
+    catch { /* Keep the current layout in memory. */ }
+  }
+  let effectsMaximized = false;
   const collapsed = new Set();
   const stylesheet = document.createElement('link');
   stylesheet.rel = 'stylesheet';
@@ -53,7 +71,7 @@
     if (collapsed.has(panel)) return compact;
     if (panel === stage) return Math.max(180, [...stage.children].filter(el => !el.matches('.stagewrap, audio') && !el.hidden).reduce((sum, el) => sum + el.offsetHeight, 0) + 64);
     if (panel === timeline) return Math.max(120, timeline.querySelector('.sectionhead').offsetHeight + 64);
-    if (panel === effects) return 200;
+    if (panel === effects) return 280;
     return Math.max(160, lyrics.querySelector('.sectionhead').offsetHeight + lyrics.querySelector('.syncbar').offsetHeight + 60);
   }
   function makeHandle(index) {
@@ -71,7 +89,7 @@
     let drag = null;
     const pair = () => {
       const panels = activePanels();
-      if (collapsed.has(panels[index])) return null;
+      if (effectsMaximized || collapsed.has(panels[index])) return null;
       let upper = index - 1;
       while (upper >= 0 && collapsed.has(panels[upper])) upper--;
       return upper < 0 ? null : [upper, index];
@@ -80,9 +98,11 @@
       const indices = pair();
       if (!indices) return null;
       const panels = activePanels();
-      return { indices, sizes: panels.map(p => p.getBoundingClientRect().height), mins: panels.map(minimum) };
+      return { mode: activeMode(), indices, sizes: panels.map(p => p.getBoundingClientRect().height), mins: panels.map(minimum) };
     }
     function move(state, delta) {
+      if (state.mode !== activeMode() || effectsMaximized) return;
+      const weights = weightsByMode[state.mode];
       const [a, b] = state.indices;
       const sizes = state.sizes.slice();
       delta = Math.max(state.mins[a] - sizes[a], Math.min(sizes[b] - state.mins[b], delta));
@@ -114,6 +134,7 @@
       if (drag?.id !== e.pointerId) return;
       drag = null;
       handle.classList.remove('dragging');
+      rememberWeights();
     };
     for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) handle.addEventListener(event, finish);
     handle.addEventListener('keydown', e => {
@@ -121,7 +142,10 @@
       if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return;
       e.preventDefault();
       const state = snapshot();
-      if (state) move(state, (e.key === 'ArrowUp' ? -1 : 1) * (e.shiftKey ? 40 : 10));
+      if (state) {
+        move(state, (e.key === 'ArrowUp' ? -1 : 1) * (e.shiftKey ? 40 : 10));
+        rememberWeights();
+      }
     });
     return { handle, pair };
   }
@@ -132,10 +156,32 @@
   timeline.after(second.handle);
   toggle(left, left.querySelector('h2'), true);
   toggle(right, right.querySelector('h2'), true);
+  toggle(stage, stage.querySelector('.sectionhead'));
   toggle(timeline, timeline.querySelector('.sectionhead'));
   toggle(lyrics, lyrics.querySelector('.sectionhead'));
 
+  const maximize = document.createElement('button');
+  maximize.type = 'button';
+  maximize.id = 'effectsMaximize';
+  function updateMaximize() {
+    const label = uiText(effectsMaximized ? 'Przywróć układ' : 'Maksymalizuj');
+    if (maximize.textContent !== label) maximize.textContent = label;
+    maximize.setAttribute('aria-pressed', String(effectsMaximized));
+  }
+  maximize.addEventListener('click', () => {
+    effectsMaximized = !effectsMaximized;
+    layout();
+    center.scrollTop = 0;
+  });
+  maximize.addEventListener('keydown', e => e.stopPropagation());
+  window.addEventListener('studio-language', updateMaximize);
+  effects.querySelector('.sectionhead').append(maximize);
+
   function layout() {
+    if (effects.hidden) effectsMaximized = false;
+    center.classList.toggle('effects-maximized', effectsMaximized);
+    updateMaximize();
+    const weights = weightsByMode[activeMode()];
     const panels = activePanels();
     const mins = panels.map(minimum);
     const available = Math.max(0, center.clientHeight - 2 * gap);

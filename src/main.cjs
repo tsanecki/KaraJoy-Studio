@@ -50,7 +50,11 @@ ipcMain.handle('studio:version', event => {
   trustedUpdate(event, win);
   return {version:app.getVersion(), enabled:updatesEnabled};
 });
-app.whenReady().then(()=>{win=new BrowserWindow({width:1450,height:950,minWidth:900,minHeight:680,backgroundColor:'#141821',title:'KaraJoy Studio',webPreferences:{additionalArguments:['--studio-locale='+app.getSystemLocale()],preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
+// The native icon is packaged with the renderer assets on all platforms.
+const iconPath=path.join(__dirname,'assets','icons',process.platform==='win32'?'karajoy-studio.ico':'512x512.png');
+app.whenReady().then(()=>{
+if(process.platform==='darwin'&&!app.isPackaged)app.dock?.setIcon(iconPath);
+win=new BrowserWindow({icon:iconPath,width:1450,height:950,minWidth:900,minHeight:680,backgroundColor:'#141821',title:'KaraJoy Studio',webPreferences:{additionalArguments:['--studio-locale='+app.getSystemLocale()],preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
 try {
   updatesEnabled = !!require('./updates.cjs').attach(win,app,ipcMain,trustedUpdate);
 } catch(error) { console.warn('Aktualizacje Studio niedostępne',error.message); }

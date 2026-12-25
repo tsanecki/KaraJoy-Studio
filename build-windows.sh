@@ -25,12 +25,13 @@ if [[ "$mode" == --zip || "$mode" == --exe ]]; then
   (( release == 0 )) || { usage >&2; exit 2; }
   if [[ "$mode" == --zip ]]; then
     # Editor-only portable archive. AI setup requires the installer.
+    # Skip signing, but keep resource editing so the Studio icon is embedded in the EXE.
     node -e 'if (+process.versions.node.split(".")[0]<22) process.exit(1)' || exit 1
     npm ci --include=dev
     npm run check
     npm test
     ./node_modules/.bin/electron-builder --win zip --x64 --publish never \
-      --config.win.signAndEditExecutable=false --config.directories.output=dist/windows-x64-zip \
+      --config.win.signExecutable=false --config.directories.output=dist/windows-x64-zip \
       --config.win.artifactName='KaraJoy-Studio-${version}-Windows-x64.zip'
     version=$(node -p 'require("./package.json").version')
     (cd dist/windows-x64-zip && sha256sum "KaraJoy-Studio-$version-Windows-x64.zip" > SHA256SUMS.txt)

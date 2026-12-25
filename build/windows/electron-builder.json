@@ -6,6 +6,7 @@
     "package.json"
   ],
   "win": {
+    "icon": "src/assets/icons/karajoy-studio.ico",
     "target": [
       {
         "target": "nsis",
@@ -17,12 +18,14 @@
     "artifactName": "KaraJoy-Studio-${version}-Windows-x64-AI-Setup.${ext}"
   },
   "linux": {
+    "icon": "src/assets/icons/512x512.png",
     "target": [
       "AppImage"
     ],
     "category": "AudioVideo"
   },
   "mac": {
+    "icon": "src/assets/icons/512x512.png",
     "target": [
       "dmg"
     ]
@@ -41,6 +44,8 @@
     }
   ],
   "nsis": {
+    "installerIcon": "src/assets/icons/karajoy-studio.ico",
+    "uninstallerIcon": "src/assets/icons/karajoy-studio.ico",
     "oneClick": false,
     "perMachine": false,
     "allowElevation": false,

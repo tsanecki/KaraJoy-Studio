@@ -1,6 +1,6 @@
 {
   "name": "karajoy-studio",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "private": true,
   "description": "Offline karaoke editor with local AI and Windows AI installer",
   "main": "src/main.cjs",
@@ -30,25 +30,32 @@
       "package.json"
     ],
     "win": {
+      "icon": "src/assets/icons/karajoy-studio.ico",
       "target": [
         "nsis",
         "portable"
       ]
     },
     "linux": {
+      "icon": "src/assets/icons/512x512.png",
       "target": [
         "AppImage"
       ],
       "category": "AudioVideo"
     },
     "mac": {
+      "icon": "src/assets/icons/512x512.png",
       "target": [
         "dmg"
       ]
     },
     "asarUnpack": [
       "src/ai/**/*"
-    ]
+    ],
+    "nsis": {
+      "installerIcon": "src/assets/icons/karajoy-studio.ico",
+      "uninstallerIcon": "src/assets/icons/karajoy-studio.ico"
+    }
   },
   "dependencies": {
     "electron-updater": "6.8.12"

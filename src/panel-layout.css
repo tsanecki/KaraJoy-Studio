@@ -20,6 +20,16 @@ body main.adjustable-layout .center.adjustable-center {
 .adjustable-center > .lyricpanel, .adjustable-center > .effectpanel { grid-row: 5; }
 .adjustable-center > .panel-splitter:nth-child(2) { grid-row: 2; }
 .adjustable-center > .panel-splitter:nth-child(4) { grid-row: 4; }
+/* Only the center workspace is maximized; keep the sidebars accessible. */
+body main.adjustable-layout .center.adjustable-center.effects-maximized {
+  grid-template-rows: 0 0 0 0 minmax(280px, 1fr);
+}
+.adjustable-center.effects-maximized > .stagepanel,
+.adjustable-center.effects-maximized > .timelinepanel,
+.adjustable-center.effects-maximized > .panel-splitter {
+  display: none;
+}
+
 .panel-toggle {
   flex: 0 0 24px;
   width: 24px;

@@ -172,6 +172,8 @@ const StudioI18n = (() => {
     "Ukończone etapy: ": "Completed stages: ",
     "Rozwiń": "Expand",
     "Zwiń": "Collapse",
+    "Maksymalizuj": "Maximize",
+    "Przywróć układ": "Restore layout",
     "Zmień wysokość podglądu i osi czasu": "Resize preview and timeline",
     "Zmień wysokość dolnego panelu": "Resize bottom panel",
     "Przeciągnij, aby zmienić wysokość": "Drag to resize",
