@@ -18,7 +18,8 @@ test('settings update the original UI and remember the preference', () => {
   function start() {
     const select = {value:'system'};
     const nodes = [{data:' Zapisz '}];
-    const elements = {'ui-language':select, 'settings-dialog':new EventTarget(), 'settings-open':{}};
+    const dialog=Object.assign(new EventTarget(),{open:false,showModal(){this.open=true;}});
+    const elements = {'ui-language':select, 'settings-dialog':dialog};
     const document = {
       documentElement:{},
       getElementById:id => elements[id],
@@ -34,9 +35,11 @@ test('settings update the original UI and remember the preference', () => {
     const api = runInNewContext(script + '\nStudioI18n', {
       window, document, localStorage, Event, NodeFilter:{SHOW_TEXT:4}
     });
-    return {nodes, select, document, api};
+    return {nodes, select, document, api, dialog};
   }
-  const {nodes, select, document, api} = start();
+  const {nodes, select, document, api, dialog} = start();
+  api.openSettings();
+  assert.equal(dialog.open,true);
   assert.equal(document.documentElement.lang, 'pl');
   nodes.push({data:'Zapisz'}); // A lyric inserted after startup.
   select.value = 'en';

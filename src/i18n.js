@@ -677,7 +677,6 @@ const StudioI18n = (() => {
     const locale = window.studio?.systemLocale || navigator.language;
     const select = document.getElementById('ui-language');
     const dialog = document.getElementById('settings-dialog');
-    const open = document.getElementById('settings-open');
     try {
       const saved = localStorage.getItem(key);
       if (saved === 'en' || saved === 'pl') select.value = saved;
@@ -706,7 +705,6 @@ const StudioI18n = (() => {
       for (const update of bindings) update();
     }
     apply();
-    open.onclick = () => dialog.showModal();
     dialog.addEventListener('keydown', event => event.stopPropagation());
     select.onchange = () => {
       const previous = language;
@@ -719,7 +717,11 @@ const StudioI18n = (() => {
       }
     };
   }
-  return {resolve, text, label, message, previewMessage, init};
+  function openSettings() {
+    const dialog = document.getElementById('settings-dialog');
+    if (!dialog.open) dialog.showModal();
+  }
+  return {resolve, text, label, message, previewMessage, init, openSettings};
 })();
 if (typeof module !== 'undefined') module.exports = StudioI18n;
 else StudioI18n.init();

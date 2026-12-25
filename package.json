@@ -1,6 +1,6 @@
 {
   "name": "karajoy-studio",
-  "version": "0.5.7",
+  "version": "0.5.8",
   "private": true,
   "description": "Offline karaoke editor with local AI and Windows AI installer",
   "main": "src/main.cjs",

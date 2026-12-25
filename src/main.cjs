@@ -73,6 +73,7 @@ win.webContents.on('will-prevent-unload', event => {
   });
   if (choice === 1) event.preventDefault();
 });
+require('./application-menu.cjs').install({app,Menu:require('electron').Menu,ipcMain,win,trusted:trustedUpdate});
 win.loadFile(path.join(__dirname,'index.html'));});
 app.on('window-all-closed',()=>app.quit());
 

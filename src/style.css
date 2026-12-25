@@ -38,10 +38,8 @@ footer #dirty,#updates-open{flex-shrink:0}
 .preview-effects summary { cursor: pointer; color: var(--muted); }
 .preview-effect-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 12px; }
 
-/* Keep settings at the top right even when the toolbar wraps. */
-header{position:relative;padding-right:62px;flex-shrink:0}
-#settings-open{position:absolute;top:13px;right:16px;display:grid;place-items:center;padding:7px}
-#settings-open:hover,#settings-open:focus-visible{color:var(--accent)}
+/* The header now contains branding and the document name only. */
+header{flex-shrink:0}
 #settings-dialog{width:min(360px,90vw)}
 #settings-heading{margin-top:0}
 #ui-language{width:100%}
