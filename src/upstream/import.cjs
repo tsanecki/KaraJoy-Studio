@@ -514,7 +514,15 @@ function mediaOpacity(s, field, effect, n, warnings) {
 // static title/credit layers, native KJ, or normal short line transitions.
 function shortenKfnLineEnds(lines, rowIndices, rows, section) {
   const voice = ["voice", "voicePair", "voicePairSeparated"].includes(kfnLayout(section));
+  const staticLabels =
+    section.get("id") === "2" &&
+    section.get("linecount") === "1" &&
+    section.get("preview") === "0" &&
+    !section.has("trajectory") &&
+    section.has("activecolor") &&
+    section.get("activecolor") === section.get("inactivecolor");
   if (
+    !staticLabels &&
     !voice &&
     (section.get("id") !== "1" ||
       (section.get("trajectory") || "").split("*")[0] === "Still")
@@ -531,7 +539,17 @@ function shortenKfnLineEnds(lines, rowIndices, rows, section) {
       .some((x) => !x.trim());
     const gap = last.end - last.start;
     if (gap < (blank ? 3000 : 6000)) continue;
-    const end = Math.min(last.end, last.start + 1500, next.start);
+    // A split, unhighlighted "Instr/umental" followed by a blank row
+    // uses its second sync as a release cue. Keep the importer's minimum
+    // segment duration and the normal display hold. Leave credits alone.
+    if (staticLabels && (
+      !blank || r.segments.length !== 2 ||
+      last.start <= r.start ||
+      !/^instrumental$/i.test(rows[rowIndices[i]].replace("/", "").trim())
+    )) continue;
+    const end = staticLabels
+      ? last.start + 40
+      : Math.min(last.end, last.start + 1500, next.start);
     if (end <= last.start || end === last.end) continue;
     changes.push({
       rowIndex: rowIndices[i],

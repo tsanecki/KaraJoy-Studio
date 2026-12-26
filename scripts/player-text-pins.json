@@ -3,7 +3,8 @@
   "renderFragmentSha256": "0d51b75bad84171f8f5c8aff4582489cfa82a42d74a1ca5960be51200b23a3a3",
   "bundledModules": [
     "text-particles.js",
-    "lyric-guides.js"
+    "lyric-guides.js",
+    "import.cjs"
   ],
   "visualModules": {
     "background.js": "butterchurn/background.js",

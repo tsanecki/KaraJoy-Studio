@@ -1,7 +1,7 @@
 // Regression tests synchronized from KaraJoy test/kfn-reference.test.cjs (dfa56c33322df9fa88cc44ef4ea16b125e790978).
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {importKfn}=require('../src/upstream/import.cjs');
+const {importKfn, importKfnAsync}=require('../src/upstream/import.cjs');
 const K=require('../src/upstream/kj.cjs');
 const T=require('../src/upstream/text-effects.js');
 const {pack}=require('../src/upstream/zip.cjs');
@@ -158,3 +158,41 @@ Sync0=1000,1100,1500,1600,1800,1900,2100,2200,4000,4100`;
  assert.equal(layer(ini.replace('IsFill=1','IsFill=0')).kfnLayout,undefined);
 });
 
+
+test("split instrumental captions clear before the next vocal preview", async () => {
+  const P = require("../src/upstream/pagination.js");
+  const ini = `[General]
+[Eff1]
+ID=1
+Text0=verse
+Sync0=3480
+[Eff2]
+ID=2
+LineCount=1
+Fixed=0
+Preview=0
+ActiveColor=#FFFFFFFF
+InactiveColor=#FFFFFFFF
+Text0=Ti/tle
+Text1=
+Text2=Instr/umental
+Text3=
+Text4=Instr/umental
+Text5=
+Text6=credits
+Sync0=125,314,2016,3295,7995,8437,15754`;
+  const k = await importKfnAsync(pack(new Map([
+    ["Song.ini", Buffer.from(ini)],
+    ["a.mp3", Buffer.from("ID3")],
+  ])), "labels.kfn");
+  const [voice, labels] = K.decode(K.encode(k)).scene.layers.filter(
+    (l) => l.type === "lyrics",
+  );
+  assert.equal(labels.lines[0].end, 20160);
+  assert.equal(P.layout(labels, 32900).length, 1);
+  assert.equal(P.layout(voice, 33300).length, 1);
+  assert.equal(P.layout(labels, 33300).length, 0);
+  assert.equal(P.layout(labels, 84000).length, 1);
+  assert.equal(P.layout(labels, 84660).length, 0);
+  assert.equal(P.layout(labels, 30000).length, 1);
+});
